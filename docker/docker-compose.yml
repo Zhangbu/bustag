@@ -1,0 +1,32 @@
+name: bustag
+
+services:
+  bustag:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: bustag:1.0.0
+    container_name: bustag
+    restart: unless-stopped
+    ports:
+      - "${BUSTAG_PORT:-8000}:8000"
+    environment:
+      BUSTAG_DATA_DIR: /app/data
+      BUSTAG_FRONTEND_DIST: /app/frontend/dist
+      BUSTAG_ADMIN_USERNAME: ${BUSTAG_ADMIN_USERNAME:-admin}
+      BUSTAG_ADMIN_PASSWORD: ${BUSTAG_ADMIN_PASSWORD:-admin123}
+      BUSTAG_COOKIE_SECURE: "false"
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - bustag-data:/app/data
+      # Mount the host media library read-only and scan the path inside the app.
+      - ${BUSTAG_MEDIA_DIR:-./media}:/media:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  bustag-data:

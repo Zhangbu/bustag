@@ -1,57 +1,26 @@
-# Requirements file for bustag
+# Runtime dependencies for the Bustag v1.0 backend.
+# The canonical dependency list lives in pyproject.toml.
 #
-# NOTE: This file is provided for convenience only.
-# The canonical dependency list is in pyproject.toml [project.dependencies].
+#   pip install -e .
 #
-# To install all dependencies:
-#   pip install -r requirements.txt
-#
-# Or use pip install . for full installation including entry points:
-#   pip install .
-#
-# For development, use:
-#   pip install ".[dev]"
+# Legacy v0.3 (Bottle/Peewee) code kept under bustag/ needs:
+#   pip install -e ".[legacy]"
 
-# Core Web Framework
-bottle>=0.13.2
-gunicorn>=22.0.0
-
-# Database
-peewee>=3.17.1
-
-# Async and Scheduling
-aiohttp>=3.9.5
-APScheduler>=3.10.4
-
-# Web Scraping
-requests>=2.32.3
-requests-html>=0.10.0
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+sqlalchemy[asyncio]>=2.0.30
+aiosqlite>=0.20.0
+alembic>=1.13.0
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+httpx[socks]>=0.27.0
 beautifulsoup4>=4.12.3
 lxml>=5.2.2
 lxml_html_clean>=0.4.0
-
-# Data Processing
-numpy>=1.26.4
-pandas>=2.2.2
-scipy>=1.13.0
-
-# Machine Learning
+tenacity>=8.3.0
 scikit-learn>=1.5.0
-category-encoders>=2.6.3
 joblib>=1.4.2
-
-# Utilities
-click>=8.1.7
-legacy-cgi>=2.6.4
-python-dateutil>=2.9.0
-pytz>=2024.1
-tqdm>=4.66.4
-certifi>=2024.2.2
-charset-normalizer>=3.3.2
-idna>=3.7
-urllib3>=2.2.1
-
-# Template and parsing
-parse>=1.20.1
-pyquery>=2.0.0
-w3lib>=2.1.2
+PyJWT>=2.8.0
+argon2-cffi>=23.1.0
+APScheduler>=3.10.4

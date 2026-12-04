@@ -20,33 +20,37 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
-    "Framework :: Bottle",
+    "Framework :: FastAPI",
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
 ]
-keywords = ["machine-learning", "recommendation", "web-scraping", "bottle"]
+keywords = ["machine-learning", "recommendation", "web-scraping", "fastapi"]
 
 dependencies = [
-    "bottle>=0.13.2",
-    "gunicorn>=22.0.0",
-    "peewee>=3.17.1",
-    "aiohttp>=3.9.5",
-    "APScheduler>=3.10.4",
-    "requests>=2.32.3",
-    "requests-html>=0.10.0",
+    # Web framework / ASGI
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "python-multipart>=0.0.9",
+    # Database
+    "sqlalchemy[asyncio]>=2.0.30",
+    "aiosqlite>=0.20.0",
+    "alembic>=1.13.0",
+    # Configuration / validation
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.3.0",
+    # HTTP / scraping
+    "httpx[socks]>=0.27.0",
     "beautifulsoup4>=4.12.3",
     "lxml>=5.2.2",
     "lxml_html_clean>=0.4.0",
-    "numpy>=1.26.4",
-    "pandas>=2.2.2",
-    "scipy>=1.13.0",
+    "tenacity>=8.3.0",
+    # Machine learning
     "scikit-learn>=1.5.0",
-    "category-encoders>=2.6.3",
     "joblib>=1.4.2",
-    "click>=8.1.7",
-    "legacy-cgi>=2.6.4",
-    "python-dateutil>=2.9.0",
-    "pytz>=2024.1",
-    "tqdm>=4.66.4",
+    # Auth
+    "PyJWT>=2.8.0",
+    "argon2-cffi>=23.1.0",
+    # Scheduling
+    "APScheduler>=3.10.4",
 ]
 
 [project.optional-dependencies]
@@ -56,9 +60,29 @@ dev = [
     "pytest-asyncio>=0.23.6",
     "ruff>=0.4.4",
     "mypy>=1.10.0",
-    "ipython>=8.24.0",
-    "Sphinx>=7.3.7",
-    "sphinx-rtd-theme>=2.0.0",
+]
+# Dependencies only needed to run or test the retired v0.3 Bottle/Peewee
+# implementation kept in ``bustag/``. The new FastAPI backend (``backend/``)
+# never imports these.
+legacy = [
+    "bottle>=0.13.2",
+    "gunicorn>=22.0.0",
+    "peewee>=3.17.1",
+    "aiohttp>=3.9.5",
+    "requests>=2.32.3",
+    "requests-html>=0.10.0",
+    "pyquery>=2.0.0",
+    "legacy-cgi>=2.6.4",
+    "category-encoders>=2.6.3",
+    "numpy>=1.26.4",
+    "pandas>=2.2.2",
+    "scipy>=1.13.0",
+    "click>=8.1.7",
+    "python-dateutil>=2.9.0",
+    "pytz>=2024.1",
+    "tqdm>=4.66.4",
+    "parse>=1.20.1",
+    "w3lib>=2.1.2",
 ]
 
 [project.scripts]
@@ -69,7 +93,7 @@ Homepage = "https://github.com/gxtrobot/bustag"
 Repository = "https://github.com/gxtrobot/bustag.git"
 
 [tool.setuptools.packages.find]
-exclude = ["tests*", "docs*"]
+exclude = ["tests*", "docs*", "backend*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "bustag.__version__"}
@@ -82,6 +106,19 @@ target-version = "py310"
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4"]
 ignore = ["E501"]
 
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency/parameter helpers are intentionally called in defaults.
+extend-immutable-calls = [
+    "fastapi.Body",
+    "fastapi.Cookie",
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Header",
+    "fastapi.Path",
+    "fastapi.Query",
+]
+
 [tool.mypy]
 python_version = "3.10"
 warn_return_any = true
@@ -89,7 +126,9 @@ warn_unused_configs = true
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["backend/tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "-v --tb=short"

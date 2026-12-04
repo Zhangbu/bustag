@@ -1,0 +1,197 @@
+"""Background task handlers registered with the TaskManager."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from typing import Any
+
+from app.core.database import AsyncSessionLocal
+from app.core.logging import get_logger
+from app.crawler.engine import AsyncCrawlerEngine
+from app.legacy_migration import migrate_legacy_db
+from app.ml.features import load_training_samples
+from app.ml.predictor import load_active_model_version, recommend_items
+from app.ml.trainer import register_model, run_training
+from app.services.local import import_scanned_files, scan_directory
+from app.services.settings import as_bool, as_float, as_int, load_app_settings
+from app.tasks.manager import TaskContext, TaskManager
+
+logger = get_logger("tasks.handlers")
+
+
+async def crawl_task_handler(context: TaskContext, payload: dict[str, Any]) -> dict[str, Any]:
+    """Run a paged or fanhao-targeted crawl."""
+    async with AsyncSessionLocal() as session:
+        settings = await load_app_settings(session)
+
+    root_url = (payload.get("root_url") or settings.get("crawl.root_url") or "").strip()
+    if not root_url:
+        raise ValueError("crawl.root_url is not configured")
+
+    concurrency = max(1, as_int(payload.get("concurrency") or settings.get("crawl.concurrency"), 4))
+    delay_min = as_float(settings.get("crawl.delay_min"), 0.0)
+    delay_max = as_float(settings.get("crawl.delay_max"), 0.0)
+    proxy = (settings.get("crawl.proxy") or "").strip() or None
+    cookie = (settings.get("crawl.cookie") or "").strip() or None
+    user_agent = (settings.get("crawl.user_agent") or "").strip() or None
+
+    fanhaos = payload.get("fanhaos")
+    if fanhaos is not None:
+        fanhaos = [str(value).strip().upper() for value in fanhaos if str(value).strip()]
+
+    max_count = payload.get("max_count")
+    if max_count is None:
+        max_count = as_int(settings.get("crawl.count"), 100)
+    stop_after_existing = payload.get("stop_after_existing")
+    if stop_after_existing is None:
+        stop_after_existing = as_int(settings.get("crawl.stop_after_existing"), 0)
+
+    engine = AsyncCrawlerEngine(
+        concurrency=concurrency,
+        delay_range=(delay_min, delay_max),
+        proxy=proxy,
+        cookie=cookie,
+        user_agent=user_agent,
+    )
+    async with engine:
+        summary = await engine.crawl(
+            root_url=root_url,
+            context=context,
+            start_page=as_int(payload.get("start_page"), 1),
+            end_page=payload.get("end_page"),
+            max_count=as_int(max_count, 100),
+            stop_after_existing=as_int(stop_after_existing, 0),
+            fanhaos=fanhaos,
+        )
+    logger.info("Crawl task finished: %s", summary.as_dict())
+    result = summary.as_dict()
+
+    if as_bool(settings.get("ml.auto_recommend_after_crawl"), True):
+        try:
+            async with AsyncSessionLocal() as session:
+                version = await load_active_model_version(session)
+                if version is not None:
+                    result["recommendation"] = await recommend_items(
+                        session,
+                        recompute_existing=False,
+                        model_version=version,
+                    )
+        except Exception:  # pragma: no cover - recommendation must not fail crawl
+            logger.warning("Post-crawl recommendation failed", exc_info=True)
+
+    return result
+
+
+async def local_scan_task_handler(context: TaskContext, payload: dict[str, Any]) -> dict[str, Any]:
+    """Scan a directory for video files and import their fanhaos."""
+    root_path = str(payload.get("root_path") or "").strip()
+    if not root_path:
+        raise ValueError("root_path is required")
+
+    extensions = payload.get("extensions")
+    files = await asyncio.to_thread(scan_directory, root_path, extensions)
+    await context.update(
+        progress=0,
+        total=len(files),
+        message=f"Found {len(files)} video files",
+    )
+
+    async with AsyncSessionLocal() as session:
+        result = await import_scanned_files(session, files, progress=context, total=len(files))
+    return {**result, "root_path": root_path}
+
+
+async def import_db_task_handler(context: TaskContext, payload: dict[str, Any]) -> dict[str, Any]:
+    """Import an uploaded legacy SQLite database."""
+    path = Path(str(payload.get("path") or "")).expanduser()
+    if not path.is_file():
+        raise FileNotFoundError(f"Uploaded database not found: {path}")
+
+    await context.update(progress=0, total=1, message="Migrating legacy database")
+    result = await migrate_legacy_db(path, None, backup=False)
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:  # pragma: no cover - best effort cleanup
+        logger.warning("Could not remove uploaded database %s", path)
+
+    await context.update(progress=1, total=1, message="Migration complete")
+    return result.as_dict()
+
+
+async def train_task_handler(context: TaskContext, payload: dict[str, Any]) -> dict[str, Any]:
+    """Train candidate models, select the best and activate it."""
+    async with AsyncSessionLocal() as session:
+        settings = await load_app_settings(session)
+        records = await load_training_samples(session)
+        min_samples = as_int(settings.get("ml.min_train_samples"), 50)
+
+    await context.update(
+        progress=0,
+        total=len(records),
+        message=f"Training on {len(records)} samples",
+    )
+
+    # scikit-learn training is CPU bound; keep the event loop responsive.
+    result = await asyncio.to_thread(
+        run_training, records, min_samples=min_samples
+    )
+
+    async with AsyncSessionLocal() as session:
+        model = await register_model(session, result)
+        model_id = model.id
+        model_version = model.version
+
+    summary = result.as_dict()
+    summary["model_version_id"] = model_id
+
+    if payload.get("auto_recompute", True):
+        async with AsyncSessionLocal() as session:
+            version = await load_active_model_version(session)
+            if version is not None:
+                summary["recommendation"] = await recommend_items(
+                    session,
+                    recompute_existing=False,
+                    model_version=version,
+                    progress=context,
+                )
+
+    await context.update(
+        progress=len(records),
+        total=len(records),
+        message=f"Activated model {model_version}",
+    )
+    return summary
+
+
+async def recommend_task_handler(
+    context: TaskContext, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Recompute system recommendations with the active model."""
+    async with AsyncSessionLocal() as session:
+        version = await load_active_model_version(session)
+        if version is None:
+            raise ValueError("No active model version; train a model first")
+        return await recommend_items(
+            session,
+            recompute_existing=bool(payload.get("recompute_existing", False)),
+            model_version=version,
+            progress=context,
+        )
+
+
+def register_task_handlers(manager: TaskManager) -> None:
+    """Register the Phase 2/3 job handlers."""
+    manager.register_handler("crawl", crawl_task_handler)
+    manager.register_handler("local_scan", local_scan_task_handler)
+    manager.register_handler("import_db", import_db_task_handler)
+    manager.register_handler("train", train_task_handler)
+    manager.register_handler("recommend", recommend_task_handler)
+
+
+__all__ = [
+    "crawl_task_handler",
+    "import_db_task_handler",
+    "local_scan_task_handler",
+    "register_task_handlers",
+]

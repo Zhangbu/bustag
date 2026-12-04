@@ -67,6 +67,18 @@ data/uploaded.db
 
 # Model files (generated)
 data/model/
+data/models/
+data/cache/
+data/uploads/
+data/.secret_key
+*.joblib
+
+# Frontend
+node_modules/
+frontend/dist/
+
+# Linters
+.ruff_cache/
 
 # IDE
 .idea/

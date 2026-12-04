@@ -1,0 +1,316 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { RotateCcw, Sparkles, ThumbsDown, ThumbsUp, Undo2 } from "lucide-react";
+
+import { useRateItem, useTagging, useUndoRating } from "../api/hooks";
+import type { ItemRead } from "../api/types";
+import { ItemCard } from "../components/ItemCard";
+import { useToast } from "../components/Toast";
+import { EmptyState, Modal, PageHeader, Pagination, Spinner } from "../components/ui";
+import { errorMessage } from "../lib/utils";
+
+type Filter = "unrated" | "liked" | "disliked";
+type Sort = "latest" | "uncertain";
+
+interface UndoEntry {
+  itemId: number;
+  previous: 0 | 1 | null;
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName.toLowerCase();
+  return tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable;
+}
+
+export function TaggingPage() {
+  const [filter, setFilter] = useState<Filter>("unrated");
+  const [sort, setSort] = useState<Sort>("uncertain");
+  const [page, setPage] = useState(1);
+  const [removed, setRemoved] = useState<Set<number>>(new Set());
+  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const undoRef = useRef<UndoEntry[]>([]);
+  const [preview, setPreview] = useState<ItemRead | null>(null);
+  const rate = useRateItem();
+  const undoRating = useUndoRating();
+  const toast = useToast();
+
+  const query = useTagging({ filter, sort, page, page_size: 24 });
+  const items = (query.data?.items ?? []).filter((item) => !removed.has(item.id));
+  const current = items[0] ?? null;
+
+  useEffect(() => {
+    undoRef.current = [];
+    setRemoved(new Set());
+    setUndoStack([]);
+    setPage(1);
+  }, [filter, sort]);
+
+  const resetQueue = () => {
+    undoRef.current = [];
+    setUndoStack([]);
+    setRemoved(new Set());
+  };
+
+  const handleUndo = useCallback(async () => {
+    const entry = undoRef.current[undoRef.current.length - 1];
+    if (!entry) {
+      toast("没有可撤销的操作", { tone: "info" });
+      return;
+    }
+    try {
+      if (entry.previous === null) {
+        await undoRating.mutateAsync(entry.itemId);
+      } else {
+        await rate.mutateAsync({ itemId: entry.itemId, value: entry.previous });
+      }
+      undoRef.current = undoRef.current.slice(0, -1);
+      setUndoStack(undoRef.current);
+      setRemoved((currentSet) => {
+        const next = new Set(currentSet);
+        next.delete(entry.itemId);
+        return next;
+      });
+      toast("已撤销上一步", { tone: "info" });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  }, [rate, toast, undoRating]);
+
+  const pushUndo = (entry: UndoEntry) => {
+    undoRef.current = [...undoRef.current, entry].slice(-30);
+    setUndoStack(undoRef.current);
+  };
+
+  const handleRate = async (item: ItemRead, value: 0 | 1) => {
+    if (rate.isPending) return;
+    const previous =
+      item.rate && item.rate.rate_type === 1 ? (item.rate.rate_value as 0 | 1) : null;
+    try {
+      await rate.mutateAsync({ itemId: item.id, value });
+      setRemoved((currentSet) => new Set(currentSet).add(item.id));
+      pushUndo({ itemId: item.id, previous });
+      toast(value === 1 ? "已标记为喜欢" : "已标记为不喜欢", {
+        tone: "success",
+        action: { label: "撤销", onClick: handleUndo },
+      });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (isEditableTarget(event.target)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+
+      if (event.key === " " || key === "spacebar") {
+        event.preventDefault();
+        setPreview((value) => (value ? null : current));
+        return;
+      }
+      if (event.key === "Escape") {
+        setPreview(null);
+        return;
+      }
+      if (preview) return;
+      if (key === "z") {
+        event.preventDefault();
+        void handleUndo();
+        return;
+      }
+      if (!current) return;
+      if (event.key === "ArrowRight" || key === "l") {
+        event.preventDefault();
+        void handleRate(current, 1);
+      } else if (event.key === "ArrowLeft" || key === "d") {
+        event.preventDefault();
+        void handleRate(current, 0);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [current, preview, undoStack, rate.isPending, handleUndo]);
+
+  return (
+    <div className="animate-fade-in">
+      <PageHeader
+        title="极速打标"
+        description="专注当前卡片，使用键盘快速积累训练样本。所有操作即时生效并可撤销。"
+        actions={
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => {
+              resetQueue();
+              void query.refetch();
+            }}
+          >
+            <RotateCcw size={15} />
+            重置本页
+          </button>
+        }
+      />
+
+      <div className="card mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+            {(
+              [
+                ["unrated", "未打标"],
+                ["liked", "已喜欢"],
+                ["disliked", "已不喜欢"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                  filter === value
+                    ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
+                    : "text-slate-500 dark:text-slate-400"
+                }`}
+                onClick={() => setFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <select
+            className="input w-auto py-1.5"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as Sort)}
+          >
+            <option value="uncertain">智能主动学习（不确定优先）</option>
+            <option value="latest">最新优先</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <Sparkles size={14} className="text-indigo-500" />
+          剩余 {query.data?.total ?? 0} 张 · 本页 {items.length} 张待处理
+        </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/60 px-3 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+        <span className="font-semibold text-slate-600 dark:text-slate-300">快捷键</span>
+        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">→ / L</kbd> 喜欢
+        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">← / D</kbd> 不喜欢
+        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Space</kbd> 大图
+        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Z</kbd> 撤销
+        <span className="ml-auto hidden sm:inline">当前目标：{current?.fanhao ?? "—"}</span>
+      </div>
+
+      {query.isLoading ? (
+        <Spinner label="正在加载打标队列…" />
+      ) : query.isError ? (
+        <EmptyState
+          title="打标队列加载失败"
+          description={errorMessage(query.error)}
+          action={
+            <button type="button" className="btn-primary" onClick={() => void query.refetch()}>
+              重试
+            </button>
+          }
+        />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={ThumbsUp}
+          title="本页已全部处理"
+          description="可以刷新队列获取更多作品，或切换筛选与排序条件。"
+          action={
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                resetQueue();
+                void query.refetch();
+              }}
+            >
+              刷新队列
+            </button>
+          }
+        />
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {items.map((item, index) => (
+              <div
+                key={item.id}
+                className={index === 0 ? "rounded-2xl ring-2 ring-indigo-500/70" : ""}
+              >
+                <ItemCard
+                  item={item}
+                  actions={
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        className="btn-success py-2"
+                        disabled={rate.isPending}
+                        onClick={() => void handleRate(item, 1)}
+                      >
+                        <ThumbsUp size={15} />
+                        喜欢
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-danger py-2"
+                        disabled={rate.isPending}
+                        onClick={() => void handleRate(item, 0)}
+                      >
+                        <ThumbsDown size={15} />
+                        不喜欢
+                      </button>
+                    </div>
+                  }
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-3 flex items-center justify-between">
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={undoStack.length === 0}
+              onClick={() => void handleUndo()}
+            >
+              <Undo2 size={15} />
+              撤销上一步（Z）
+            </button>
+            <span className="text-xs text-slate-400">本页可撤销 {undoStack.length} 步</span>
+          </div>
+
+          <Pagination
+            page={page}
+            pages={query.data?.pages ?? 1}
+            total={query.data?.total ?? 0}
+            onPage={(next) => {
+              setPage(next);
+              resetQueue();
+            }}
+          />
+        </>
+      )}
+
+      <Modal
+        open={preview !== null}
+        onClose={() => setPreview(null)}
+        title={preview?.fanhao}
+        wide
+      >
+        {preview && (
+          <>
+            <img
+              src={`/api/v1/media/cover/${encodeURIComponent(preview.fanhao)}`}
+              alt={preview.fanhao}
+              className="max-h-[75vh] w-full rounded-xl object-contain"
+            />
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{preview.title}</p>
+          </>
+        )}
+      </Modal>
+    </div>
+  );
+}

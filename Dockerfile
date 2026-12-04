@@ -1,54 +1,67 @@
-FROM python:3.13-slim as base
+# syntax=docker/dockerfile:1
 
-# Create app directory
-WORKDIR /app
+# ---------------------------------------------------------------------------
+# Frontend build: Vite + TypeScript + Tailwind -> /build/dist
+# ---------------------------------------------------------------------------
+FROM node:24-slim AS frontend-build
 
-# Install system dependencies
-RUN apt-get update && apt-get install --no-install-recommends --yes \
-    build-essential \
-    libpq-dev \
-    cron \
-    git \
+WORKDIR /build
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
+# ---------------------------------------------------------------------------
+# Backend dependencies installed into a self-contained virtualenv
+# ---------------------------------------------------------------------------
+FROM python:3.13-slim AS backend-build
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-FROM base as build
+WORKDIR /build
 
-COPY requirements.txt .
+COPY requirements.txt ./
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --upgrade pip \
+    && /opt/venv/bin/pip install -r requirements.txt
 
-RUN pip install --no-cache-dir -r requirements.txt
+# ---------------------------------------------------------------------------
+# Runtime image
+# ---------------------------------------------------------------------------
+FROM python:3.13-slim AS runtime
 
-FROM python:3.13-slim as release
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    BUSTAG_DATA_DIR=/app/data
 
-# Install runtime dependencies
-RUN apt-get update && apt-get install --no-install-recommends --yes \
-    cron \
-    git \
-    && rm -rf /var/lib/apt/lists/*
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes curl libgomp1 tini \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 bustag \
+    && useradd --system --uid 10001 --gid bustag --home-dir /app --no-create-home bustag
 
 WORKDIR /app
 
-# Copy installed packages from build stage
-COPY --from=build /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
-COPY --from=build /usr/local/bin /usr/local/bin
+COPY --from=backend-build /opt/venv /opt/venv
+COPY backend ./backend
+COPY --from=frontend-build /build/dist ./frontend/dist
 
-COPY requirements.txt .
+RUN mkdir -p /app/data && chown -R bustag:bustag /app
 
-# Create docker directory
-RUN mkdir -p /app/docker
-
-# Copy docker scripts
-COPY docker/entry.sh /app/docker/
-
-# Create log file
-RUN touch /var/log/bustag.log
-
-# Set permissions
-RUN chmod 755 /app/docker/*.sh
+USER bustag
 
 EXPOSE 8000
 
-LABEL maintainer="gxtrobot <gxtrobot@gmail.com>"
-LABEL version="0.3.0"
-LABEL description="Bustag - ML-based recommendation system"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/api/v1/health || exit 1
 
-CMD ["/app/docker/entry.sh"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["uvicorn", "app.main:app", "--app-dir", "backend", "--host", "0.0.0.0", "--port", "8000"]
