@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pickle
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 
 import joblib
 import numpy as np
@@ -13,6 +14,7 @@ from app.ml.features import records_to_matrix
 from app.ml.trainer import (
     TrainingResult,
     build_candidates,
+    compute_time_decay_weights,
     run_training,
     select_best,
     validate_training_set,
@@ -84,3 +86,65 @@ def test_candidates_are_serializable_and_distinct() -> None:
     }
     for pipeline in candidates.values():
         pickle.dumps(pipeline)
+
+
+def test_compute_time_decay_weights_prefers_recent_samples() -> None:
+    now = datetime(2026, 1, 1, 12, 0, 0)
+    records = [
+        replace(record, rated_at=now - timedelta(days=offset))
+        for record, offset in zip(
+            synthetic_records(4),
+            (0, 180, 900, 0),
+            strict=True,
+        )
+    ]
+    records[3] = replace(records[3], rated_at=None)
+
+    weights = compute_time_decay_weights(records, half_life_days=180, now=now)
+    assert weights is not None
+    assert weights[0] == pytest.approx(1.0)
+    assert weights[1] == pytest.approx(0.5)
+    assert weights[2] == pytest.approx(0.1)  # floor
+    assert weights[3] == pytest.approx(1.0)  # no timestamp
+    assert weights[0] > weights[1] > weights[2]
+    assert np.all(weights >= 0.1)
+
+
+def test_compute_time_decay_weights_can_be_disabled() -> None:
+    records = synthetic_records(4)
+    assert compute_time_decay_weights(records, half_life_days=0) is None
+    assert compute_time_decay_weights(records, half_life_days=-1) is None
+
+
+def test_compute_time_decay_weights_handles_aware_and_naive_datetimes() -> None:
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    records = [
+        replace(record, rated_at=datetime(2025, 7, 5, tzinfo=timezone.utc))
+        for record in synthetic_records(2)
+    ]
+    # Mix in a naive timestamp; it must not raise.
+    records[1] = replace(records[1], rated_at=datetime(2025, 7, 5))
+    weights = compute_time_decay_weights(records, half_life_days=180, now=now)
+    assert weights is not None
+    assert weights[0] == pytest.approx(0.5, abs=1e-6)
+    assert weights[1] == pytest.approx(0.5, abs=1e-6)
+
+
+def test_weighted_training_supports_all_candidate_models(data_dir) -> None:
+    now = datetime.now()
+    records = [
+        replace(record, rated_at=now - timedelta(days=(index % 12) * 30))
+        for index, record in enumerate(synthetic_records(72))
+    ]
+
+    result = run_training(records, min_samples=50, half_life_days=180)
+    assert all(candidate["error"] is None for candidate in result.candidates)
+    assert {candidate["name"] for candidate in result.candidates} == {
+        "logistic_regression",
+        "hist_gradient_boosting",
+        "complement_nb",
+    }
+    assert result.time_decay_half_life_days == 180
+    metrics = result.metrics_payload()
+    assert metrics["time_decay_half_life_days"] == 180
+    assert metrics["time_decay_enabled"] is True

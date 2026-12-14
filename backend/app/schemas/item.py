@@ -52,10 +52,35 @@ class ItemRead(BaseModel):
     whitelisted: bool = False
 
 
+class ItemMagnetRead(BaseModel):
+    id: int
+    magnet_uri: str
+    info_hash: str | None = None
+    name: str
+    size_text: str | None = None
+    size_bytes: int | None = None
+    is_hd: bool = False
+    has_subtitle: bool = False
+    release_date: date | None = None
+    created_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class ItemDetail(ItemRead):
     meta: dict[str, Any] = Field(default_factory=dict)
     meta_json: str | None = None
     cover_local_path: str | None = None
+    magnets: list[ItemMagnetRead] = Field(default_factory=list)
+    sample_images: list[str] = Field(default_factory=list)
+
+
+class SimilarItemRead(ItemRead):
+    similarity: float
+
+
+class SimilarItemsResponse(BaseModel):
+    items: list[SimilarItemRead] = Field(default_factory=list)
 
 
 class PaginatedItems(BaseModel):

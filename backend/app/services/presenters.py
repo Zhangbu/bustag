@@ -9,9 +9,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Item, ItemRate, ItemTag, LocalItem, Tag
+from app.models import Item, ItemMagnet, ItemRate, ItemTag, LocalItem, Tag
 from app.schemas.item import (
     ItemDetail,
+    ItemMagnetRead,
     ItemRead,
     LocalInfo,
     RateRead,
@@ -75,6 +76,38 @@ async def load_item_rates(
         return {}
     rates = (await session.scalars(select(ItemRate).where(ItemRate.item_id.in_(item_ids)))).all()
     return {rate.item_id: rate for rate in rates}
+
+
+def parse_sample_images(raw: str | None) -> list[str]:
+    """Decode the ``sample_images_json`` column into a list of URLs."""
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(parsed, list):
+        return []
+    return [str(value) for value in parsed if isinstance(value, str) and value]
+
+
+async def load_item_magnets(
+    session: AsyncSession,
+    item_ids: list[int],
+) -> dict[int, list[ItemMagnet]]:
+    if not item_ids:
+        return {}
+    rows = (
+        await session.scalars(
+            select(ItemMagnet)
+            .where(ItemMagnet.item_id.in_(item_ids))
+            .order_by(ItemMagnet.id)
+        )
+    ).all()
+    mapping: dict[int, list[ItemMagnet]] = defaultdict(list)
+    for magnet in rows:
+        mapping[magnet.item_id].append(magnet)
+    return mapping
 
 
 async def load_local_items(
@@ -141,6 +174,7 @@ def build_item_detail(
     rate: ItemRate | None = None,
     local: LocalItem | None = None,
     whitelisted: bool = False,
+    magnets: list[ItemMagnet] | None = None,
 ) -> ItemDetail:
     base = build_item_read(item, tags=tags, rate=rate, local=local, whitelisted=whitelisted)
     meta: dict[str, Any] = {}
@@ -156,6 +190,8 @@ def build_item_detail(
         meta=meta,
         meta_json=item.meta_json,
         cover_local_path=item.cover_local_path,
+        magnets=[ItemMagnetRead.model_validate(magnet) for magnet in magnets or []],
+        sample_images=parse_sample_images(item.sample_images_json),
     )
 
 
@@ -167,12 +203,14 @@ def pagination(total: int, page: int, page_size: int) -> dict[str, int]:
 __all__ = [
     "build_item_detail",
     "build_item_read",
+    "load_item_magnets",
     "load_item_rates",
     "load_item_tags",
     "load_local_items",
     "local_to_info",
     "pagination",
     "parse_explain",
+    "parse_sample_images",
     "rate_to_read",
     "tag_to_read",
 ]

@@ -33,7 +33,21 @@ class ProxyTestResponse(BaseModel):
     latency_ms: float | None = None
     url: str | None = None
     proxy_used: bool = False
+    blocked: bool = False
     error: str | None = None
+
+
+class MirrorStatus(BaseModel):
+    url: str
+    ok: bool
+    status_code: int | None = None
+    latency_ms: float | None = None
+    blocked: bool = False
+    error: str | None = None
+
+
+class MirrorTestResponse(BaseModel):
+    mirrors: list[MirrorStatus]
 
 
 class TaskJobSubmitted(BaseModel):

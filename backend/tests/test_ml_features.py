@@ -75,6 +75,7 @@ async def test_feature_loaders_partition_samples(app_session) -> None:
     assert record.release_year == 2021
     assert record.tags == sorted(["star:三上 悠亚", "genre:中文 标签"])
     assert "star:三上 悠亚" in record.tag_text
+    assert record.rated_at is not None
 
     unrated_records = await load_unrated_samples(app_session)
     assert {item.item_id for item in unrated_records} == {unrated.id, system.id}

@@ -54,6 +54,7 @@ class TrainingResult:
     roc_auc: float | None
     cv_folds: int
     candidates: list[dict[str, Any]]
+    time_decay_half_life_days: float = 180.0
     pipeline: Any = field(repr=False, default=None)
 
     def metrics_payload(self) -> dict[str, Any]:
@@ -63,6 +64,8 @@ class TrainingResult:
                 "best": self.candidate_name,
                 "cv_folds": self.cv_folds,
             },
+            "time_decay_half_life_days": self.time_decay_half_life_days,
+            "time_decay_enabled": self.time_decay_half_life_days > 0,
             "candidates": self.candidates,
         }
 
@@ -81,6 +84,7 @@ class TrainingResult:
             "f1": self.f1,
             "roc_auc": self.roc_auc,
             "cv_folds": self.cv_folds,
+            "time_decay_half_life_days": self.time_decay_half_life_days,
             "candidates": self.candidates,
         }
 
@@ -157,12 +161,49 @@ def validate_training_set(
     return n_splits, negative, positive
 
 
+def _naive_datetime(value: datetime) -> datetime:
+    """Normalise aware datetimes to naive UTC so ages compare consistently."""
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def compute_time_decay_weights(
+    records: list[ItemFeatureRecord],
+    half_life_days: float = 180.0,
+    now: datetime | None = None,
+) -> np.ndarray | None:
+    """Return per-sample weights that decay with the rating's age.
+
+    ``w = max(0.1, 0.5 ** (age_days / half_life_days))``. A non-positive
+    half-life disables weighting (returns ``None``). Records without a
+    ``rated_at`` timestamp keep weight ``1.0``.
+    """
+    if half_life_days <= 0:
+        return None
+
+    reference = _naive_datetime(now) if now is not None else datetime.now()
+    half_life = float(half_life_days)
+    weights = np.ones(len(records), dtype=float)
+    for index, record in enumerate(records):
+        if record.rated_at is None:
+            continue
+        age_days = max(
+            0.0,
+            (reference - _naive_datetime(record.rated_at)).total_seconds() / 86400.0,
+        )
+        weights[index] = max(0.1, 0.5 ** (age_days / half_life))
+    return weights
+
+
 def _evaluate_candidate(
     name: str,
     pipeline: Any,
     features: np.ndarray,
     y: np.ndarray,
     n_splits: int,
+    *,
+    sample_weight: np.ndarray | None = None,
 ) -> dict[str, Any]:
     from sklearn.model_selection import StratifiedKFold, cross_validate
 
@@ -174,6 +215,11 @@ def _evaluate_candidate(
         "roc_auc": "roc_auc",
     }
     classifier_name = pipeline.named_steps["clf"].__class__.__name__
+    params = (
+        {"clf__sample_weight": sample_weight}
+        if sample_weight is not None
+        else None
+    )
     try:
         scores = cross_validate(
             pipeline,
@@ -182,6 +228,7 @@ def _evaluate_candidate(
             cv=cv,
             scoring=scoring,
             n_jobs=1,
+            params=params,
             error_score="raise",
         )
     except Exception as exc:  # pragma: no cover - defensive per-candidate isolation
@@ -232,6 +279,7 @@ def run_training(
     *,
     min_samples: int = MIN_TRAIN_NUM,
     model_dir: Any | None = None,
+    half_life_days: float = 180.0,
 ) -> TrainingResult:
     """Train, cross-validate, select and export the best candidate.
 
@@ -244,15 +292,26 @@ def run_training(
     y = np.asarray([int(record.label or 0) for record in records], dtype=int)
     n_splits, negative, positive = validate_training_set(y, min_samples=min_samples)
     features = records_to_matrix(records)
+    sample_weight = compute_time_decay_weights(records, half_life_days)
 
     candidates = [
-        _evaluate_candidate(name, pipeline, features, y, n_splits)
+        _evaluate_candidate(
+            name,
+            pipeline,
+            features,
+            y,
+            n_splits,
+            sample_weight=sample_weight,
+        )
         for name, pipeline in build_candidates().items()
     ]
     best = select_best(candidates)
 
     pipeline = build_candidates()[best["name"]]
-    pipeline.fit(features, y)
+    if sample_weight is not None:
+        pipeline.fit(features, y, clf__sample_weight=sample_weight)
+    else:
+        pipeline.fit(features, y)
 
     version = _new_version()
     path = registry.save_model(pipeline, version, directory=model_dir)
@@ -271,6 +330,7 @@ def run_training(
         roc_auc=best.get("roc_auc"),
         cv_folds=n_splits,
         candidates=candidates,
+        time_decay_half_life_days=float(half_life_days),
         pipeline=pipeline,
     )
 
@@ -308,6 +368,7 @@ __all__ = [
     "MIN_TRAIN_NUM",
     "TrainingResult",
     "build_candidates",
+    "compute_time_decay_weights",
     "register_model",
     "run_training",
     "select_best",

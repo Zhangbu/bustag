@@ -29,6 +29,7 @@ import {
   useTrainModel,
 } from "../api/hooks";
 import type { CandidateMetrics, ModelVersion } from "../api/types";
+import { OnboardingWizard } from "../components/OnboardingWizard";
 import { useToast } from "../components/Toast";
 import {
   EmptyState,
@@ -130,6 +131,8 @@ export function ModelPage() {
           </button>
         }
       />
+
+      <OnboardingWizard onApplied={() => void modelsQuery.refetch()} />
 
       {modelsQuery.isLoading ? (
         <Spinner label="正在加载模型版本…" />

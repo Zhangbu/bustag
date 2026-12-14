@@ -1,10 +1,19 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, Clock3, ImageOff, ShieldCheck, Tag, ThumbsUp } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronRight,
+  Clock3,
+  ImageOff,
+  ShieldCheck,
+  Tag,
+  ThumbsUp,
+} from "lucide-react";
 
 import type { ItemRead } from "../api/types";
 import { usePrivacy } from "../hooks/usePrivacyMode";
 import { formatDate, reasonTone, splitReason } from "../lib/utils";
+import { ItemDetailDrawer } from "./ItemDetailDrawer";
 import { Modal } from "./ui";
 
 const TAG_ORDER = ["star", "genre", "maker", "director", "publisher", "series"];
@@ -41,6 +50,7 @@ export function ItemCard({
 }) {
   const { privacy } = usePrivacy();
   const [preview, setPreview] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [coverFailed, setCoverFailed] = useState(false);
   const tags = tagEntries(item);
   const scorePercent =
@@ -125,6 +135,14 @@ export function ItemCard({
               {item.series_prefix}
             </span>
           )}
+          <button
+            type="button"
+            className="ml-auto inline-flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-[11px] font-semibold text-indigo-600 transition hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+            onClick={() => setDetailOpen(true)}
+          >
+            详情
+            <ChevronRight size={12} />
+          </button>
         </div>
 
         {showReasons && item.explain.length > 0 && (
@@ -188,6 +206,12 @@ export function ItemCard({
         )}
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{item.title}</p>
       </Modal>
+
+      <ItemDetailDrawer
+        itemId={item.id}
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+      />
     </article>
   );
 }

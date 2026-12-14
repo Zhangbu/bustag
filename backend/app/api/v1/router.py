@@ -9,11 +9,13 @@ from sqlalchemy import text
 from app.api.deps import DbSession
 from app.api.v1 import (
     auth,
+    backup,
     crawl,
     items,
     local,
     media,
     ml,
+    notifications,
     ratings,
     rules,
     settings,
@@ -36,6 +38,8 @@ api_router.include_router(stats.router)
 api_router.include_router(media.router)
 api_router.include_router(ml.router)
 api_router.include_router(tasks.router)
+api_router.include_router(notifications.router)
+api_router.include_router(backup.router)
 
 
 @api_router.get("/health", response_model=HealthResponse, tags=["system"])

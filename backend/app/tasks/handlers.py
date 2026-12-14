@@ -14,7 +14,17 @@ from app.ml.features import load_training_samples
 from app.ml.predictor import load_active_model_version, recommend_items
 from app.ml.trainer import register_model, run_training
 from app.services.local import import_scanned_files, scan_directory
-from app.services.settings import as_bool, as_float, as_int, load_app_settings
+from app.services.notifications import (
+    build_recommendation_highlights,
+    send_notification,
+)
+from app.services.settings import (
+    as_bool,
+    as_float,
+    as_int,
+    load_app_settings,
+    parse_mirror_urls,
+)
 from app.tasks.manager import TaskContext, TaskManager
 
 logger = get_logger("tasks.handlers")
@@ -35,6 +45,9 @@ async def crawl_task_handler(context: TaskContext, payload: dict[str, Any]) -> d
     proxy = (settings.get("crawl.proxy") or "").strip() or None
     cookie = (settings.get("crawl.cookie") or "").strip() or None
     user_agent = (settings.get("crawl.user_agent") or "").strip() or None
+    mirror_urls = parse_mirror_urls(settings.get("crawl.mirror_urls"))
+    existmag_cookie = as_bool(settings.get("crawl.existmag_cookie"), False)
+    referer = (settings.get("crawl.referer") or "").strip() or None
 
     fanhaos = payload.get("fanhaos")
     if fanhaos is not None:
@@ -53,6 +66,9 @@ async def crawl_task_handler(context: TaskContext, payload: dict[str, Any]) -> d
         proxy=proxy,
         cookie=cookie,
         user_agent=user_agent,
+        mirror_urls=mirror_urls,
+        existmag_cookie=existmag_cookie,
+        referer=referer,
     )
     async with engine:
         summary = await engine.crawl(
@@ -79,6 +95,42 @@ async def crawl_task_handler(context: TaskContext, payload: dict[str, Any]) -> d
                     )
         except Exception:  # pragma: no cover - recommendation must not fail crawl
             logger.warning("Post-crawl recommendation failed", exc_info=True)
+
+    new_items = as_int(result.get("items_created"), 0)
+    recommendation = result.get("recommendation") or {}
+    new_recommendations = as_int(recommendation.get("created"), 0)
+
+    if as_bool(settings.get("notify.enabled"), False) and (
+        new_items > 0 or new_recommendations > 0
+    ):
+        try:
+            async with AsyncSessionLocal() as session:
+                highlights: list[dict[str, Any]] = await build_recommendation_highlights(
+                    session, limit=3
+                )
+
+            title = f"Bustag 抓取完成：新增 {new_items} 部作品"
+            lines = [
+                f"本次抓取新增 {new_items} 部作品，新增推荐 {new_recommendations} 条。",
+            ]
+            if highlights:
+                lines.append("高分推荐：")
+                for item in highlights:
+                    score = round(float(item["score"]) * 100)
+                    lines.append(f"· {item['fanhao']} 匹配度 {score}% — {item['title']}")
+
+            result["notification"] = await send_notification(
+                settings,
+                title,
+                "\n".join(lines),
+                payload={
+                    "new_items": new_items,
+                    "new_recommendations": new_recommendations,
+                    "highlights": highlights,
+                },
+            )
+        except Exception:  # pragma: no cover - notifications must not fail crawl
+            logger.warning("Post-crawl notification failed", exc_info=True)
 
     return result
 
@@ -125,6 +177,9 @@ async def train_task_handler(context: TaskContext, payload: dict[str, Any]) -> d
         settings = await load_app_settings(session)
         records = await load_training_samples(session)
         min_samples = as_int(settings.get("ml.min_train_samples"), 50)
+        half_life_days = as_float(
+            settings.get("ml.time_decay_half_life_days"), 180.0
+        )
 
     await context.update(
         progress=0,
@@ -134,7 +189,10 @@ async def train_task_handler(context: TaskContext, payload: dict[str, Any]) -> d
 
     # scikit-learn training is CPU bound; keep the event loop responsive.
     result = await asyncio.to_thread(
-        run_training, records, min_samples=min_samples
+        run_training,
+        records,
+        min_samples=min_samples,
+        half_life_days=half_life_days,
     )
 
     async with AsyncSessionLocal() as session:

@@ -18,6 +18,7 @@ from app.crawler.base import (
     FANHAO_PATTERN,
     BaseSiteAdapter,
     CrawledItem,
+    CrawledMagnet,
     CrawledTag,
 )
 
@@ -26,6 +27,42 @@ _TITLE_RE = re.compile(rf"^\s*(?P<fanhao>{FANHAO_PATTERN})\s+(?P<title>.+?)\s*$"
 _DATE_RE = re.compile(r"(\d{4})[-/](\d{2})[-/](\d{2})")
 _LENGTH_RE = re.compile(r"(\d{1,4})\s*(?:分鐘|分钟|min(?:ute)?s?)", re.IGNORECASE)
 _NUMBER_RE = re.compile(r"(\d{1,4})")
+_INFO_HASH_RE = re.compile(r"urn:btih:([A-Za-z0-9]{32,40})", re.IGNORECASE)
+_SIZE_RE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(B|KB|MB|GB|TB|KIB|MIB|GIB|TIB)\b",
+    re.IGNORECASE,
+)
+_SUBTITLE_RE = re.compile(r"\b(?:sub(?:title)?s?|subtitled)\b", re.IGNORECASE)
+
+_SIZE_FACTORS = {
+    "b": 1,
+    "kb": 1024,
+    "kib": 1024,
+    "mb": 1024**2,
+    "mib": 1024**2,
+    "gb": 1024**3,
+    "gib": 1024**3,
+    "tb": 1024**4,
+    "tib": 1024**4,
+}
+
+_MAGNET_LINK_LABELS = frozenset(
+    {
+        "磁力鏈接",
+        "磁力链接",
+        "磁力",
+        "magnet",
+        "magnet link",
+        "download",
+        "下載",
+        "下载",
+    }
+)
+_HD_MARKERS = ("高清", "高畫質", "high definition", "1080p", "720p", "4k")
+_SUBTITLE_MARKERS = ("字幕", "中字", "中文字幕", "簡體字幕", "繁体字幕", "繁體字幕")
+
+SAMPLE_SELECTOR = "#sample-waterfall a.sample-box"
+MAGNET_SELECTOR = "a[href^='magnet:']"
 
 _TAG_TYPE_MAP = {
     "類別": "genre",
@@ -86,6 +123,178 @@ def _parse_date(text: str) -> date | None:
         return date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
     except ValueError:
         return None
+
+
+def parse_length_minutes(text: str) -> int | None:
+    """Extract a duration in minutes from a label such as ``120分鐘``."""
+    match = _LENGTH_RE.search(text)
+    if match:
+        return int(match.group(1))
+    match = _NUMBER_RE.search(text)
+    return int(match.group(1)) if match else None
+
+
+def _parse_size(text: str) -> tuple[str | None, int | None]:
+    """Extract a human readable size and its byte count from *text*."""
+    match = _SIZE_RE.search(text)
+    if not match:
+        return None, None
+    size_text = match.group(0).strip()
+    factor = _SIZE_FACTORS.get(match.group(2).lower())
+    if factor is None:
+        return size_text, None
+    return size_text, int(float(match.group(1)) * factor)
+
+
+def _magnet_container(anchor: Tag) -> Tag:
+    """Return the row wrapping a magnet anchor so sibling cells can be read."""
+    for parent in anchor.parents:
+        if not isinstance(parent, Tag):
+            continue
+        if parent.name == "tr":
+            return parent
+        classes = {str(value).lower() for value in (parent.get("class") or [])}
+        if classes & {"row", "magnet", "magnet-item", "magnet-row"}:
+            return parent
+    parent = anchor.parent
+    return parent if isinstance(parent, Tag) else anchor
+
+
+def _extract_magnet_name(container: Tag, anchor: Tag, fallback: str) -> str:
+    for selector in (
+        ".magnet-name",
+        "span.name",
+        "a.name",
+        ".name",
+        ".title",
+        "a.title",
+    ):
+        element = container.select_one(selector)
+        if element is None:
+            continue
+        value = element.get_text(" ", strip=True)
+        if value and value.lower() not in _MAGNET_LINK_LABELS:
+            return value
+
+    # A separate (non-magnet) anchor often carries the release name.
+    best = ""
+    for link in container.find_all("a", href=True):
+        href = str(link.get("href") or "")
+        value = link.get_text(" ", strip=True)
+        if href.startswith("magnet:") or not value:
+            continue
+        if value.lower() in _MAGNET_LINK_LABELS:
+            continue
+        if len(value) > len(best):
+            best = value
+    if best:
+        return best
+
+    title = anchor.get("title")
+    if title:
+        return str(title).strip()
+
+    cleaned = container.get_text(" ", strip=True)
+    for label in _MAGNET_LINK_LABELS:
+        cleaned = re.sub(re.escape(label), " ", cleaned, flags=re.IGNORECASE)
+    cleaned = _SIZE_RE.sub(" ", cleaned)
+    cleaned = _DATE_RE.sub(" ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" -|,")
+    return cleaned or fallback
+
+
+def _is_hd(text: str) -> bool:
+    lowered = text.lower()
+    return "hd" in lowered or any(marker in lowered for marker in _HD_MARKERS)
+
+
+def _has_subtitle(text: str) -> bool:
+    lowered = text.lower()
+    return any(marker in lowered for marker in _SUBTITLE_MARKERS) or bool(
+        _SUBTITLE_RE.search(lowered)
+    )
+
+
+def parse_sample_images(
+    soup: BeautifulSoup,
+    base_url: str,
+    selector: str = SAMPLE_SELECTOR,
+) -> list[str]:
+    """Extract sample gallery image URLs, preserving page order."""
+    images: list[str] = []
+    seen: set[str] = set()
+
+    for anchor in soup.select(selector):
+        link = anchor.get("href")
+        if not link:
+            image = anchor.select_one("img[src]")
+            link = image.get("src") if image is not None else None
+        if not link:
+            continue
+        absolute = urljoin(base_url, str(link))
+        if absolute not in seen:
+            seen.add(absolute)
+            images.append(absolute)
+
+    # Some mirrors omit the ``sample-box`` class but keep the gallery images.
+    if not images:
+        for image in soup.select("#sample-waterfall img[src]"):
+            link = image.get("src")
+            if not link:
+                continue
+            absolute = urljoin(base_url, str(link))
+            if absolute not in seen:
+                seen.add(absolute)
+                images.append(absolute)
+    return images
+
+
+def parse_magnets(
+    soup: BeautifulSoup,
+    base_url: str,
+    fanhao: str,
+    selector: str = MAGNET_SELECTOR,
+) -> list[CrawledMagnet]:
+    """Parse magnet rows embedded in a detail page.
+
+    Supports both table (``<tr>``) and bootstrap-grid layouts and tolerates
+    localized labels. Duplicate URIs are collapsed.
+    """
+    magnets: list[CrawledMagnet] = []
+    seen: set[str] = set()
+
+    for anchor in soup.select(selector):
+        href = anchor.get("href")
+        if not href:
+            continue
+        magnet_uri = str(href).strip()
+        if not magnet_uri:
+            continue
+
+        match = _INFO_HASH_RE.search(magnet_uri)
+        info_hash = match.group(1).lower() if match else None
+        key = info_hash or magnet_uri
+        if key in seen:
+            continue
+        seen.add(key)
+
+        container = _magnet_container(anchor)
+        text = container.get_text(" ", strip=True)
+        size_text, size_bytes = _parse_size(text)
+        magnets.append(
+            CrawledMagnet(
+                magnet_uri=magnet_uri,
+                name=_extract_magnet_name(container, anchor, fanhao),
+                info_hash=info_hash,
+                size_text=size_text,
+                size_bytes=size_bytes,
+                is_hd=_is_hd(text),
+                has_subtitle=_has_subtitle(text),
+                release_date=_parse_date(text),
+            )
+        )
+
+    return magnets
 
 
 class JavBusAdapter(BaseSiteAdapter):
@@ -150,6 +359,8 @@ class JavBusAdapter(BaseSiteAdapter):
 
         cover = self._parse_cover(soup, url)
         release_date, length_minutes, tags = self._parse_info(soup, url, heading_text)
+        magnets = parse_magnets(soup, url, fanhao)
+        sample_images = parse_sample_images(soup, url)
 
         series_prefix = fanhao.split("-", 1)[0] if "-" in fanhao else fanhao
         return CrawledItem(
@@ -161,9 +372,13 @@ class JavBusAdapter(BaseSiteAdapter):
             length_minutes=length_minutes,
             series_prefix=series_prefix,
             tags=tags,
+            magnets=magnets,
+            sample_images=sample_images,
             meta={
                 "cover_img_url": cover,
                 "length": length_minutes,
+                "magnets": len(magnets),
+                "sample_images": len(sample_images),
             },
         )
 
@@ -251,11 +466,14 @@ class JavBusAdapter(BaseSiteAdapter):
 
     @staticmethod
     def _parse_length(text: str) -> int | None:
-        match = _LENGTH_RE.search(text)
-        if match:
-            return int(match.group(1))
-        match = _NUMBER_RE.search(text)
-        return int(match.group(1)) if match else None
+        return parse_length_minutes(text)
 
 
-__all__ = ["JavBusAdapter"]
+__all__ = [
+    "MAGNET_SELECTOR",
+    "SAMPLE_SELECTOR",
+    "JavBusAdapter",
+    "parse_length_minutes",
+    "parse_magnets",
+    "parse_sample_images",
+]

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Date,
     DateTime,
     Float,
@@ -51,9 +52,15 @@ class Item(Base):
     cover_local_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     source_site: Mapped[str] = mapped_column(String(64), default="javbus", nullable=False)
     meta_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sample_images_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     add_date: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True, nullable=False)
 
     item_tags: Mapped[list[ItemTag]] = relationship(
+        back_populates="item",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    magnets: Mapped[list[ItemMagnet]] = relationship(
         back_populates="item",
         cascade="all, delete-orphan",
         passive_deletes=True,
@@ -119,6 +126,34 @@ class ItemTag(Base):
     tag: Mapped[Tag] = relationship(back_populates="item_tags")
 
 
+class ItemMagnet(Base):
+    """A magnet link attached to an :class:`Item`."""
+
+    __tablename__ = "item_magnets"
+    __table_args__ = (
+        UniqueConstraint("item_id", "magnet_uri", name="uq_item_magnets_item_uri"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    item_id: Mapped[int] = mapped_column(
+        ForeignKey("items.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    magnet_uri: Mapped[str] = mapped_column(Text, nullable=False)
+    info_hash: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    name: Mapped[str] = mapped_column(String(512), nullable=False)
+    size_text: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    is_hd: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    has_subtitle: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    release_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+    item: Mapped[Item] = relationship(back_populates="magnets")
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging helper
+        return f"<ItemMagnet id={self.id} item_id={self.item_id} hash={self.info_hash!r}>"
+
+
 class ItemRate(Base):
     __tablename__ = "item_rates"
 
@@ -157,6 +192,7 @@ class LocalItem(Base):
 
 __all__ = [
     "Item",
+    "ItemMagnet",
     "ItemRate",
     "ItemTag",
     "LocalItem",

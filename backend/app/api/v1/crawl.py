@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, HTTPException, Request, status
 
 from app.api.deps import CurrentUser, DbSession
@@ -11,10 +13,12 @@ from app.schemas.crawl import (
     CrawlJobResponse,
     CrawlRunRequest,
     FanhaoCrawlRequest,
+    MirrorStatus,
+    MirrorTestResponse,
     ProxyTestRequest,
     ProxyTestResponse,
 )
-from app.services.settings import as_int, load_app_settings
+from app.services.settings import as_int, load_app_settings, parse_mirror_urls
 
 router = APIRouter(prefix="/crawl", tags=["crawl"])
 
@@ -48,7 +52,7 @@ async def run_crawl(
     )
     if payload.end_page is not None and payload.end_page < payload.start_page:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="end_page must be greater than or equal to start_page",
         )
 
@@ -80,7 +84,7 @@ async def crawl_fanhaos(
     fanhaos = list(dict.fromkeys(item.strip().upper() for item in payload.fanhaos if item.strip()))
     if not fanhaos:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="fanhaos must contain at least one non-empty value",
         )
 
@@ -109,3 +113,39 @@ async def test_proxy(
     transport = getattr(request.app.state, "http_transport", None)
     result = await probe_connection(url, proxy=proxy, transport=transport)
     return ProxyTestResponse(**result)
+
+
+@router.post("/test-mirrors", response_model=MirrorTestResponse)
+async def test_mirrors(
+    request: Request,
+    _user: CurrentUser,
+    db: DbSession,
+) -> MirrorTestResponse:
+    """Probe the primary domain and every configured mirror concurrently."""
+    settings = await load_app_settings(db)
+    root_url = _root_url(settings)
+
+    urls: list[str] = []
+    for url in [root_url, *parse_mirror_urls(settings.get("crawl.mirror_urls"))]:
+        normalized = url.strip().rstrip("/")
+        if normalized and normalized not in urls:
+            urls.append(normalized)
+
+    proxy = (settings.get("crawl.proxy") or "").strip() or None
+    transport = getattr(request.app.state, "http_transport", None)
+    results = await asyncio.gather(
+        *(probe_connection(url, proxy=proxy, transport=transport) for url in urls)
+    )
+    return MirrorTestResponse(
+        mirrors=[
+            MirrorStatus(
+                url=str(result.get("url") or url),
+                ok=bool(result.get("ok")),
+                status_code=result.get("status_code"),
+                latency_ms=result.get("latency_ms"),
+                blocked=bool(result.get("blocked", False)),
+                error=result.get("error"),
+            )
+            for url, result in zip(urls, results, strict=True)
+        ]
+    )

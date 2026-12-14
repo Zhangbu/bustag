@@ -101,6 +101,47 @@ async def test_fanhao_crawl_normalizes_and_deduplicates(
     assert empty.status_code == 422
 
 
+async def test_test_mirrors_probes_all_domains_concurrently(
+    app_env, auth_client: AsyncClient
+) -> None:
+    await auth_client.put(
+        "/api/v1/settings",
+        json={
+            "crawl.root_url": "https://main.test",
+            "crawl.mirror_urls": "https://mirror-ok.test,\nhttps://mirror-bad.test",
+        },
+    )
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "mirror-bad.test":
+            return httpx.Response(
+                403,
+                text="<html><title>Just a moment...</title></html>",
+                request=request,
+            )
+        if request.url.host == "mirror-down.test":
+            raise httpx.ConnectError("", request=request)
+        return httpx.Response(200, text="<html>ok</html>", request=request)
+
+    app_env.state.http_transport = httpx.MockTransport(handler)
+
+    response = await auth_client.post("/api/v1/crawl/test-mirrors")
+    assert response.status_code == 200, response.text
+    mirrors = response.json()["mirrors"]
+    assert [entry["url"] for entry in mirrors] == [
+        "https://main.test",
+        "https://mirror-ok.test",
+        "https://mirror-bad.test",
+    ]
+    assert mirrors[0]["ok"] is True
+    assert mirrors[0]["blocked"] is False
+    assert mirrors[1]["ok"] is True
+    assert mirrors[2]["ok"] is False
+    assert mirrors[2]["status_code"] == 403
+    assert mirrors[2]["blocked"] is True
+    assert all(entry["latency_ms"] is not None for entry in mirrors)
+
+
 async def test_proxy_connectivity_test(app_env, auth_client: AsyncClient) -> None:
     calls: list[str] = []
 
@@ -128,3 +169,4 @@ async def test_crawl_endpoints_require_auth(client: AsyncClient) -> None:
         await client.post("/api/v1/crawl/fanhaos", json={"fanhaos": ["A-001"]})
     ).status_code == 401
     assert (await client.post("/api/v1/crawl/test-proxy", json={})).status_code == 401
+    assert (await client.post("/api/v1/crawl/test-mirrors")).status_code == 401

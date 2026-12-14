@@ -10,6 +10,7 @@ import {
   itemsApi,
   localApi,
   mlApi,
+  notificationsApi,
   ratingsApi,
   rulesApi,
   settingsApi,
@@ -22,7 +23,7 @@ import type {
   TaggingParams,
   TaskListParams,
 } from "./endpoints";
-import type { RuleCreate } from "./types";
+import type { OnboardingApplyRequest, RuleCreate } from "./types";
 import { markDefaultPassword } from "../lib/storage";
 
 export const queryKeys = {
@@ -36,6 +37,9 @@ export const queryKeys = {
   rules: ["rules"] as const,
   settings: ["settings"] as const,
   models: ["ml", "models"] as const,
+  onboarding: ["ml", "onboarding"] as const,
+  itemDetail: (itemId: number) => ["items", "detail", itemId] as const,
+  similar: (itemId: number) => ["items", "similar", itemId] as const,
   tasks: (params: TaskListParams) => ["tasks", params] as const,
   local: (page: number) => ["local", page] as const,
 };
@@ -104,6 +108,24 @@ export function useSearchItems(params: SearchParams) {
     queryKey: queryKeys.search(params),
     queryFn: () => itemsApi.search(params),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useItemDetail(itemId: number | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.itemDetail(itemId ?? 0),
+    queryFn: () => itemsApi.detail(itemId as number),
+    enabled: enabled && typeof itemId === "number" && itemId > 0,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useSimilarItems(itemId: number | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.similar(itemId ?? 0),
+    queryFn: () => itemsApi.similar(itemId as number),
+    enabled: enabled && typeof itemId === "number" && itemId > 0,
+    staleTime: 60 * 1000,
   });
 }
 
@@ -214,6 +236,39 @@ export function useDeleteModel() {
       await client.invalidateQueries({ queryKey: queryKeys.models });
     },
   });
+}
+
+export function useOnboardingStatus(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.onboarding,
+    queryFn: mlApi.onboardingStatus,
+    enabled,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useApplyOnboarding() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: OnboardingApplyRequest) => mlApi.applyOnboarding(payload),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.onboarding });
+      await client.invalidateQueries({ queryKey: ["items"] });
+      await client.invalidateQueries({ queryKey: queryKeys.rules });
+      await client.invalidateQueries({ queryKey: queryKeys.overview });
+    },
+  });
+}
+
+export function useTestNotification() {
+  return useMutation({
+    mutationFn: ({ title, body }: { title?: string; body?: string } = {}) =>
+      notificationsApi.test(title, body),
+  });
+}
+
+export function useTestMirrors() {
+  return useMutation({ mutationFn: tasksApi.testMirrors });
 }
 
 export function useTasks(params: TaskListParams, enabled = true) {

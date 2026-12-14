@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type TouchEvent as ReactTouchEvent,
+} from "react";
 import { RotateCcw, Sparkles, ThumbsDown, ThumbsUp, Undo2 } from "lucide-react";
 
 import { useRateItem, useTagging, useUndoRating } from "../api/hooks";
@@ -30,6 +36,15 @@ export function TaggingPage() {
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const undoRef = useRef<UndoEntry[]>([]);
   const [preview, setPreview] = useState<ItemRead | null>(null);
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef(0);
+  const touchRef = useRef<{
+    startX: number;
+    startY: number;
+    axis: "x" | "y" | null;
+  } | null>(null);
+  const suppressClickUntilRef = useRef(0);
   const rate = useRateItem();
   const undoRating = useUndoRating();
   const toast = useToast();
@@ -43,12 +58,24 @@ export function TaggingPage() {
     setRemoved(new Set());
     setUndoStack([]);
     setPage(1);
+    dragRef.current = 0;
+    touchRef.current = null;
+    setDragX(0);
+    setDragging(false);
   }, [filter, sort]);
+
+  const resetDrag = () => {
+    dragRef.current = 0;
+    touchRef.current = null;
+    setDragX(0);
+    setDragging(false);
+  };
 
   const resetQueue = () => {
     undoRef.current = [];
     setUndoStack([]);
     setRemoved(new Set());
+    resetDrag();
   };
 
   const handleUndo = useCallback(async () => {
@@ -81,7 +108,8 @@ export function TaggingPage() {
     setUndoStack(undoRef.current);
   };
 
-  const handleRate = async (item: ItemRead, value: 0 | 1) => {
+  const handleRate = async (item: ItemRead, value: 0 | 1, force = false) => {
+    if (!force && Date.now() < suppressClickUntilRef.current) return;
     if (rate.isPending) return;
     const previous =
       item.rate && item.rate.rate_type === 1 ? (item.rate.rate_value as 0 | 1) : null;
@@ -95,6 +123,54 @@ export function TaggingPage() {
       });
     } catch (error) {
       toast(errorMessage(error), { tone: "error" });
+    } finally {
+      resetDrag();
+    }
+  };
+
+  const onTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
+    if (rate.isPending) return;
+    const touch = event.touches[0];
+    touchRef.current = { startX: touch.clientX, startY: touch.clientY, axis: null };
+    dragRef.current = 0;
+    setDragging(true);
+  };
+
+  const onTouchMove = (event: ReactTouchEvent<HTMLDivElement>) => {
+    const start = touchRef.current;
+    if (!start) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - start.startX;
+    const dy = touch.clientY - start.startY;
+    if (!start.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      start.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    }
+    if (start.axis !== "x") return;
+    const next = Math.max(-160, Math.min(160, dx));
+    dragRef.current = next;
+    setDragX(next);
+  };
+
+  const onTouchEnd = () => {
+    const start = touchRef.current;
+    touchRef.current = null;
+    setDragging(false);
+    const dx = dragRef.current;
+    if (!start || start.axis !== "x" || !current) {
+      dragRef.current = 0;
+      setDragX(0);
+      return;
+    }
+    if (dx >= 100) {
+      suppressClickUntilRef.current = Date.now() + 400;
+      void handleRate(current, 1, true);
+    } else if (dx <= -100) {
+      suppressClickUntilRef.current = Date.now() + 400;
+      void handleRate(current, 0, true);
+    } else {
+      dragRef.current = 0;
+      setDragX(0);
     }
   };
 
@@ -199,6 +275,7 @@ export function TaggingPage() {
         <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">← / D</kbd> 不喜欢
         <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Space</kbd> 大图
         <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Z</kbd> 撤销
+        <span className="sm:hidden">左右滑动卡片：右滑喜欢 / 左滑不喜欢</span>
         <span className="ml-auto hidden sm:inline">当前目标：{current?.fanhao ?? "—"}</span>
       </div>
 
@@ -235,38 +312,80 @@ export function TaggingPage() {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {items.map((item, index) => (
-              <div
-                key={item.id}
-                className={index === 0 ? "rounded-2xl ring-2 ring-indigo-500/70" : ""}
-              >
-                <ItemCard
-                  item={item}
-                  actions={
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        className="btn-success py-2"
-                        disabled={rate.isPending}
-                        onClick={() => void handleRate(item, 1)}
-                      >
-                        <ThumbsUp size={15} />
-                        喜欢
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-danger py-2"
-                        disabled={rate.isPending}
-                        onClick={() => void handleRate(item, 0)}
-                      >
-                        <ThumbsDown size={15} />
-                        不喜欢
-                      </button>
-                    </div>
+            {items.map((item, index) => {
+              const isCurrent = index === 0;
+              return (
+                <div
+                  key={item.id}
+                  className={`relative rounded-2xl ${
+                    isCurrent
+                      ? dragX > 20
+                        ? "ring-2 ring-emerald-500/80"
+                        : dragX < -20
+                          ? "ring-2 ring-rose-500/80"
+                          : "ring-2 ring-indigo-500/70"
+                      : ""
+                  }`}
+                  style={
+                    isCurrent
+                      ? {
+                          transform: `translateX(${dragX}px)`,
+                          transition: dragging ? "none" : "transform 200ms ease",
+                          touchAction: "pan-y",
+                        }
+                      : undefined
                   }
-                />
-              </div>
-            ))}
+                  onTouchStart={isCurrent ? onTouchStart : undefined}
+                  onTouchMove={isCurrent ? onTouchMove : undefined}
+                  onTouchEnd={isCurrent ? onTouchEnd : undefined}
+                  onTouchCancel={isCurrent ? onTouchEnd : undefined}
+                >
+                  {isCurrent && (
+                    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-between px-4">
+                      <span
+                        className="badge bg-emerald-500 text-white shadow-lg"
+                        style={{ opacity: Math.min(1, Math.max(0, dragX / 100)) }}
+                      >
+                        <ThumbsUp size={14} />
+                        喜欢
+                      </span>
+                      <span
+                        className="badge bg-rose-500 text-white shadow-lg"
+                        style={{ opacity: Math.min(1, Math.max(0, -dragX / 100)) }}
+                      >
+                        <ThumbsDown size={14} />
+                        不喜欢
+                      </span>
+                    </div>
+                  )}
+                  <ItemCard
+                    item={item}
+                    actions={
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          className="btn-success py-2"
+                          disabled={rate.isPending}
+                          onClick={() => void handleRate(item, 1)}
+                        >
+                          <ThumbsUp size={15} />
+                          喜欢
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-danger py-2"
+                          disabled={rate.isPending}
+                          onClick={() => void handleRate(item, 0)}
+                        >
+                          <ThumbsDown size={15} />
+                          不喜欢
+                        </button>
+                      </div>
+                    }
+                  />
+                </div>
+              );
+            })}
           </div>
 
           <div className="mt-3 flex items-center justify-between">

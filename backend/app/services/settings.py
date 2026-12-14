@@ -8,6 +8,7 @@ through the API.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from sqlalchemy import select
@@ -23,6 +24,9 @@ DEFAULT_USER_AGENT = (
 
 DEFAULT_SETTINGS: dict[str, str] = {
     "crawl.root_url": "https://www.javbus.com",
+    "crawl.mirror_urls": "",
+    "crawl.existmag_cookie": "false",
+    "crawl.referer": "",
     "crawl.proxy": "",
     "crawl.cookie": "",
     "crawl.user_agent": DEFAULT_USER_AGENT,
@@ -37,9 +41,28 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "ml.min_train_samples": "50",
     "ml.recommend_threshold": "0.5",
     "ml.auto_recommend_after_crawl": "true",
+    "ml.auto_retrain_enabled": "false",
+    "ml.auto_retrain_every_n": "30",
+    "ml.time_decay_half_life_days": "180",
+    "notify.enabled": "false",
+    "notify.channels": "",
+    "notify.webhook_url": "",
+    "notify.telegram_token": "",
+    "notify.telegram_chat_id": "",
+    "notify.bark_url": "",
+    "notify.wecom_url": "",
 }
 
-SENSITIVE_KEYS = frozenset({"crawl.proxy", "crawl.cookie"})
+SENSITIVE_KEYS = frozenset(
+    {
+        "crawl.proxy",
+        "crawl.cookie",
+        "notify.webhook_url",
+        "notify.telegram_token",
+        "notify.bark_url",
+        "notify.wecom_url",
+    }
+)
 MASKED_VALUE = "***"
 
 _BOOL_TRUE = {"1", "true", "yes", "on"}
@@ -69,6 +92,20 @@ def as_float(value: str | float | None, default: float = 0.0) -> float:
         return float(value)
     except (TypeError, ValueError):
         return default
+
+
+def parse_mirror_urls(value: str | None) -> list[str]:
+    """Split the comma/newline separated ``crawl.mirror_urls`` setting."""
+    parts = re.split(r"[,\n;]+", value or "")
+    mirrors: list[str] = []
+    seen: set[str] = set()
+    for raw in parts:
+        url = raw.strip().rstrip("/")
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        mirrors.append(url)
+    return mirrors
 
 
 async def load_app_settings(session: AsyncSession) -> dict[str, str]:
@@ -135,5 +172,6 @@ __all__ = [
     "as_int",
     "load_app_settings",
     "mask_settings",
+    "parse_mirror_urls",
     "save_app_settings",
 ]

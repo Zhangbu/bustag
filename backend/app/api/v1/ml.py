@@ -5,21 +5,37 @@ from __future__ import annotations
 import json
 
 from fastapi import APIRouter, HTTPException, Request, status
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.v1.tasks import get_task_manager
 from app.ml import registry
-from app.models import ModelVersion
+from app.ml.predictor import load_active_model_version
+from app.models import (
+    ItemRate,
+    ItemTag,
+    ModelVersion,
+    PreferenceRule,
+    RateType,
+    RateValue,
+    Tag,
+)
+from app.models.base import utcnow
 from app.schemas.auth import MessageResponse
+from app.schemas.item import TagAggregate
 from app.schemas.ml import (
     ActiveModelResponse,
     MLJobResponse,
     ModelListResponse,
     ModelVersionRead,
+    OnboardingApplyRequest,
+    OnboardingApplyResponse,
+    OnboardingStatusResponse,
     RecommendRequest,
     TrainRequest,
 )
+from app.services.settings import as_int, load_app_settings
 
 router = APIRouter(prefix="/ml", tags=["ml"])
 
@@ -150,6 +166,223 @@ async def delete_model(
     await db.commit()
     registry.delete_model(artifact)
     return MessageResponse(message="Model version deleted")
+
+
+def _clean_values(values: list[str]) -> list[str]:
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw in values:
+        value = str(raw).strip()
+        if not value or value in seen:
+            continue
+        seen.add(value)
+        cleaned.append(value)
+    return cleaned
+
+
+async def _top_tags(
+    db: AsyncSession,
+    tag_type: str,
+    limit: int,
+) -> list[TagAggregate]:
+    rows = (
+        await db.execute(
+            select(
+                Tag.type_.label("tag_type"),
+                Tag.value.label("value"),
+                Tag.url.label("url"),
+                func.count(ItemTag.id).label("count"),
+            )
+            .join(ItemTag, ItemTag.tag_id == Tag.id)
+            .where(Tag.type_ == tag_type)
+            .group_by(Tag.id)
+            .order_by(func.count(ItemTag.id).desc(), Tag.value.asc())
+            .limit(limit)
+        )
+    ).all()
+    return [
+        TagAggregate(type=row.tag_type, value=row.value, url=row.url, count=row.count)
+        for row in rows
+    ]
+
+
+async def _ensure_rule(
+    db: AsyncSession,
+    rule_type: str,
+    target_type: str,
+    target_value: str,
+) -> bool:
+    """Create a preference rule if missing. Returns ``True`` when created."""
+    rule = await db.scalar(
+        select(PreferenceRule).where(
+            PreferenceRule.rule_type == rule_type,
+            PreferenceRule.target_type == target_type,
+            PreferenceRule.target_value == target_value,
+        )
+    )
+    if rule is None:
+        db.add(
+            PreferenceRule(
+                rule_type=rule_type,
+                target_type=target_type,
+                target_value=target_value,
+                enabled=True,
+            )
+        )
+        return True
+    if not rule.enabled:
+        rule.enabled = True
+    return False
+
+
+async def _seed_whitelist_recommendations(
+    db: AsyncSession,
+    whitelist: list[tuple[str, str]],
+) -> int:
+    """Seed rule-based system recommendations without touching user ratings."""
+    feature_by_item: dict[int, set[str]] = {}
+    for target_type, target_value in whitelist:
+        item_ids = (
+            await db.scalars(
+                select(ItemTag.item_id)
+                .join(Tag, Tag.id == ItemTag.tag_id)
+                .where(
+                    Tag.type_ == target_type,
+                    Tag.value == target_value,
+                )
+            )
+        ).all()
+        feature = f"rule:whitelist:{target_type}:{target_value}"
+        for item_id in item_ids:
+            feature_by_item.setdefault(item_id, set()).add(feature)
+
+    if not feature_by_item:
+        return 0
+
+    existing = {
+        rate.item_id: rate
+        for rate in (
+            await db.scalars(
+                select(ItemRate).where(ItemRate.item_id.in_(feature_by_item))
+            )
+        ).all()
+    }
+
+    seeded = 0
+    now = utcnow()
+    for item_id, features in sorted(feature_by_item.items()):
+        rate = existing.get(item_id)
+        if rate is not None and rate.rate_type == int(RateType.USER_RATE):
+            continue  # never overwrite a user's own label
+
+        explain_json = json.dumps(
+            [{"feature": feature, "weight": 1.0} for feature in sorted(features)],
+            ensure_ascii=False,
+        )
+        if rate is None:
+            db.add(
+                ItemRate(
+                    item_id=item_id,
+                    rate_type=int(RateType.SYSTEM_RATE),
+                    rate_value=int(RateValue.LIKE),
+                    score=0.95,
+                    explain_json=explain_json,
+                    model_version_id=None,
+                    rated_at=now,
+                )
+            )
+            seeded += 1
+            continue
+
+        already_seeded = (
+            rate.rate_type == int(RateType.SYSTEM_RATE)
+            and rate.rate_value == int(RateValue.LIKE)
+            and rate.score == 0.95
+            and rate.explain_json == explain_json
+        )
+        if already_seeded:
+            continue
+
+        rate.rate_type = int(RateType.SYSTEM_RATE)
+        rate.rate_value = int(RateValue.LIKE)
+        rate.score = 0.95
+        rate.explain_json = explain_json
+        rate.model_version_id = None
+        rate.rated_at = now
+        seeded += 1
+
+    return seeded
+
+
+@router.get("/onboarding/status", response_model=OnboardingStatusResponse)
+async def onboarding_status(
+    _user: CurrentUser,
+    db: DbSession,
+) -> OnboardingStatusResponse:
+    """Return cold-start state plus popular stars and genres."""
+    settings = await load_app_settings(db)
+    min_train_samples = as_int(settings.get("ml.min_train_samples"), 50)
+    user_rated_count = int(
+        await db.scalar(
+            select(func.count())
+            .select_from(ItemRate)
+            .where(ItemRate.rate_type == int(RateType.USER_RATE))
+        )
+        or 0
+    )
+    active = await load_active_model_version(db)
+    has_active_model = active is not None
+
+    return OnboardingStatusResponse(
+        user_rated_count=user_rated_count,
+        min_train_samples=min_train_samples,
+        has_active_model=has_active_model,
+        needs_onboarding=(
+            not has_active_model and user_rated_count < min_train_samples
+        ),
+        top_stars=await _top_tags(db, "star", 15),
+        top_genres=await _top_tags(db, "genre", 20),
+    )
+
+
+@router.post("/onboarding/apply", response_model=OnboardingApplyResponse)
+async def onboarding_apply(
+    payload: OnboardingApplyRequest,
+    _user: CurrentUser,
+    db: DbSession,
+) -> OnboardingApplyResponse:
+    """Persist onboarding preferences and optionally seed recommendations."""
+    liked_stars = _clean_values(payload.liked_stars)
+    liked_genres = _clean_values(payload.liked_genres)
+    disliked_genres = _clean_values(payload.disliked_genres)
+
+    rules_created = 0
+    for value in liked_stars:
+        rules_created += int(
+            await _ensure_rule(db, "whitelist", "star", value)
+        )
+    for value in liked_genres:
+        rules_created += int(
+            await _ensure_rule(db, "whitelist", "genre", value)
+        )
+    for value in disliked_genres:
+        rules_created += int(
+            await _ensure_rule(db, "blacklist", "genre", value)
+        )
+
+    seeded = 0
+    if payload.seed_recommendations and (liked_stars or liked_genres):
+        whitelist = [
+            *[("star", value) for value in liked_stars],
+            *[("genre", value) for value in liked_genres],
+        ]
+        seeded = await _seed_whitelist_recommendations(db, whitelist)
+
+    await db.commit()
+    return OnboardingApplyResponse(
+        rules_created=rules_created,
+        seeded_recommendations=seeded,
+    )
 
 
 __all__ = ["model_to_read", "router"]

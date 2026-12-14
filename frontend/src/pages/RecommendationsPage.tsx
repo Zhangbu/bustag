@@ -17,6 +17,7 @@ import {
 } from "../api/hooks";
 import type { ItemRead } from "../api/types";
 import { ItemCard } from "../components/ItemCard";
+import { OnboardingWizard } from "../components/OnboardingWizard";
 import { useToast } from "../components/Toast";
 import {
   EmptyState,
@@ -97,6 +98,8 @@ export function RecommendationsPage() {
           </button>
         }
       />
+
+      <OnboardingWizard onApplied={() => void query.refetch()} />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

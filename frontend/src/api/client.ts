@@ -101,3 +101,44 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   if (!contentType.includes("application/json")) return undefined as T;
   return (await response.json()) as T;
 }
+
+function filenameFromDisposition(disposition: string, fallback: string): string {
+  const utf8 = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf8?.[1]) return decodeURIComponent(utf8[1]);
+  const plain = disposition.match(/filename="?([^";]+)"?/i);
+  return plain?.[1] ?? fallback;
+}
+
+/** Fetch a file with auth cookies and trigger a browser download. */
+export async function downloadFile(path: string, fallbackName = "download"): Promise<void> {
+  const response = await fetch(`${API_BASE}${path}`, { credentials: "include" });
+  if (response.status === 401) {
+    if (!window.location.pathname.startsWith("/login")) {
+      window.location.assign("/login");
+    }
+    throw new ApiError(401, "登录已过期，请重新登录");
+  }
+  if (!response.ok) {
+    let detail: string | null = null;
+    try {
+      detail = extractDetail(await response.json());
+    } catch {
+      detail = null;
+    }
+    throw new ApiError(response.status, detail ?? `下载失败 (${response.status})`);
+  }
+
+  const blob = await response.blob();
+  const filename = filenameFromDisposition(
+    response.headers.get("content-disposition") ?? "",
+    fallbackName,
+  );
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}

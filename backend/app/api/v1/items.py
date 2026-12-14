@@ -10,17 +10,21 @@ from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, DbSession
+from app.ml.similarity import find_similar_items
 from app.models import Item, ItemRate, ItemTag, PreferenceRule, RateType, RateValue, Tag
 from app.schemas.item import (
     ItemDetail,
     ItemRead,
     PaginatedItems,
+    SimilarItemRead,
+    SimilarItemsResponse,
     TagAggregate,
     TagListResponse,
 )
 from app.services.presenters import (
     build_item_detail,
     build_item_read,
+    load_item_magnets,
     load_item_rates,
     load_item_tags,
     load_local_items,
@@ -297,6 +301,38 @@ async def search_items(
     return PaginatedItems(items=serialized, **pagination(total, page, page_size))
 
 
+@router.get("/{item_id}/similar", response_model=SimilarItemsResponse)
+async def similar_items(
+    item_id: int,
+    _user: CurrentUser,
+    db: DbSession,
+    limit: int = Query(default=8, ge=1, le=50),
+) -> SimilarItemsResponse:
+    """Return the items most similar to *item_id* using model features.
+
+    Falls back to a temporary TF-IDF encoder when no model is active.
+    """
+    item = await db.get(Item, item_id)
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
+
+    results = await find_similar_items(db, item_id, limit=limit)
+    if not results:
+        return SimilarItemsResponse(items=[])
+
+    serialized = await _collect_items(db, [candidate for candidate, _score in results])
+    score_by_id = {candidate.id: score for candidate, score in results}
+    return SimilarItemsResponse(
+        items=[
+            SimilarItemRead(
+                **read.model_dump(),
+                similarity=score_by_id[read.id],
+            )
+            for read in serialized
+        ]
+    )
+
+
 @router.get("/{item_id}", response_model=ItemDetail)
 async def get_item(item_id: int, _user: CurrentUser, db: DbSession) -> ItemDetail:
     item = await db.get(Item, item_id)
@@ -306,11 +342,13 @@ async def get_item(item_id: int, _user: CurrentUser, db: DbSession) -> ItemDetai
     tags = (await load_item_tags(db, [item.id])).get(item.id, [])
     rates = await load_item_rates(db, [item.id])
     locals_ = await load_local_items(db, [item.id])
+    magnets = await load_item_magnets(db, [item.id])
     return build_item_detail(
         item,
         tags=tags,
         rate=rates.get(item.id),
         local=locals_.get(item.id),
+        magnets=magnets.get(item.id, []),
     )
 
 

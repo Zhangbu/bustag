@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
   BarChart3,
@@ -10,6 +10,7 @@ import {
   Library,
   ListTodo,
   LogOut,
+  Menu,
   Moon,
   Search,
   Settings,
@@ -48,6 +49,9 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/tasks", label: "任务中心", icon: ListTodo },
 ];
 
+const MOBILE_PRIMARY = NAV_ITEMS.slice(0, 4);
+const MOBILE_MORE = NAV_ITEMS.slice(4);
+
 export function Layout() {
   const { data: user } = useMe();
   const logout = useLogout();
@@ -55,8 +59,16 @@ export function Layout() {
   const { privacy, togglePrivacy, boss } = usePrivacy();
   const { theme, toggleTheme } = useTheme();
   const { jobs, runningJobs, connected } = useTaskSSE(true);
+  const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [defaultPassword, setDefaultPassword] = useState(hasDefaultPasswordFlag);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [location.pathname]);
+
+  const moreActive = MOBILE_MORE.some((item) => location.pathname === item.to);
 
   useEffect(() => {
     const handler = () => setDefaultPassword(hasDefaultPasswordFlag());
@@ -164,9 +176,6 @@ export function Layout() {
             </div>
           </div>
 
-          <nav className="flex items-center gap-0.5 overflow-x-auto pb-2 lg:hidden">
-            {navLinks(true)}
-          </nav>
         </div>
       </header>
 
@@ -192,13 +201,99 @@ export function Layout() {
         </div>
       )}
 
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto max-w-7xl px-4 pb-24 pt-6 lg:pb-6">
         <Outlet />
       </main>
 
-      <footer className="mx-auto max-w-7xl px-4 pb-6 text-center text-[11px] text-slate-400 dark:text-slate-600">
+      <footer className="mx-auto hidden max-w-7xl px-4 pb-6 text-center text-[11px] text-slate-400 dark:text-slate-600 lg:block">
         P 切换隐私模式 · B 显示工作台遮罩 · 数据仅保存在本地
       </footer>
+
+      <nav
+        className="fixed inset-x-0 bottom-0 z-[60] border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/95 lg:hidden"
+        aria-label="移动端主导航"
+      >
+        <div className="mx-auto flex max-w-xl items-stretch justify-around px-2">
+          {MOBILE_PRIMARY.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `flex flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[10px] font-medium transition ${
+                    isActive
+                      ? "text-indigo-600 dark:text-indigo-300"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`
+                }
+              >
+                <Icon size={19} />
+                {item.label === "极速打标" ? "打标" : item.label === "全局检索" ? "检索" : item.label === "模型实验室" ? "模型" : item.label}
+              </NavLink>
+            );
+          })}
+          <button
+            type="button"
+            className={`flex flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[10px] font-medium transition ${
+              moreActive
+                ? "text-indigo-600 dark:text-indigo-300"
+                : "text-slate-500 dark:text-slate-400"
+            }`}
+            onClick={() => setMoreOpen(true)}
+          >
+            <Menu size={19} />
+            更多
+          </button>
+        </div>
+      </nav>
+
+      {moreOpen && (
+        <div
+          className="fixed inset-0 z-[85] bg-slate-950/55 backdrop-blur-sm lg:hidden"
+          onClick={() => setMoreOpen(false)}
+        >
+          <div
+            className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-slate-200 bg-white p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">更多功能</p>
+              <button
+                type="button"
+                className="btn-ghost p-1.5"
+                onClick={() => setMoreOpen(false)}
+                aria-label="关闭更多菜单"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {MOBILE_MORE.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setMoreOpen(false)}
+                    className={({ isActive }) =>
+                      `flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-3 text-xs font-medium transition ${
+                        isActive
+                          ? "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300"
+                          : "border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                      }`
+                    }
+                  >
+                    <Icon size={20} />
+                    {item.label}
+                  </NavLink>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       <TaskDrawer
         open={drawerOpen}

@@ -67,10 +67,33 @@ export interface ItemRead {
   whitelisted: boolean;
 }
 
+export interface ItemMagnet {
+  id: number;
+  magnet_uri: string;
+  info_hash: string | null;
+  name: string;
+  size_text: string | null;
+  size_bytes: number | null;
+  is_hd: boolean;
+  has_subtitle: boolean;
+  release_date: string | null;
+  created_at: string | null;
+}
+
 export interface ItemDetail extends ItemRead {
   meta: Record<string, unknown>;
   meta_json: string | null;
   cover_local_path: string | null;
+  magnets: ItemMagnet[];
+  sample_images: string[];
+}
+
+export interface SimilarItem extends ItemRead {
+  similarity: number;
+}
+
+export interface SimilarItemsResponse {
+  items: SimilarItem[];
 }
 
 export interface PaginatedItems {
@@ -250,7 +273,54 @@ export interface ProxyTestResponse {
   latency_ms: number | null;
   url: string | null;
   proxy_used: boolean;
+  blocked: boolean;
   error: string | null;
+}
+
+export interface MirrorStatus {
+  url: string;
+  ok: boolean;
+  status_code: number | null;
+  latency_ms: number | null;
+  blocked: boolean;
+  error: string | null;
+}
+
+export interface MirrorTestResponse {
+  mirrors: MirrorStatus[];
+}
+
+export interface OnboardingStatus {
+  user_rated_count: number;
+  min_train_samples: number;
+  has_active_model: boolean;
+  needs_onboarding: boolean;
+  top_stars: TagAggregate[];
+  top_genres: TagAggregate[];
+}
+
+export interface OnboardingApplyRequest {
+  liked_stars: string[];
+  liked_genres: string[];
+  disliked_genres: string[];
+  seed_recommendations?: boolean;
+}
+
+export interface OnboardingApplyResponse {
+  rules_created: number;
+  seeded_recommendations: number;
+}
+
+export interface NotificationResult {
+  channel: string;
+  ok: boolean;
+  status_code: number | null;
+  error: string | null;
+}
+
+export interface NotificationTestResponse {
+  ok: boolean;
+  results: NotificationResult[];
 }
 
 export interface ImportFanhaosResponse {

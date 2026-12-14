@@ -17,6 +17,7 @@ Records are materialised as a two-dimensional ``object`` numpy array so that
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 import numpy as np
@@ -42,6 +43,7 @@ class ItemFeatureRecord:
     length_minutes: int | None = None
     release_year: int | None = None
     label: int | None = None
+    rated_at: datetime | None = None
 
     @property
     def tag_text(self) -> str:
@@ -83,7 +85,12 @@ def to_dense(matrix: Any) -> Any:
     return np.asarray(matrix)
 
 
-def _record_from_item(item: Item, tags: list[str], label: int | None) -> ItemFeatureRecord:
+def _record_from_item(
+    item: Item,
+    tags: list[str],
+    label: int | None,
+    rated_at: datetime | None = None,
+) -> ItemFeatureRecord:
     return ItemFeatureRecord(
         item_id=item.id,
         fanhao=item.fanhao,
@@ -92,6 +99,7 @@ def _record_from_item(item: Item, tags: list[str], label: int | None) -> ItemFea
         length_minutes=item.length_minutes,
         release_year=item.release_date.year if item.release_date is not None else None,
         label=label,
+        rated_at=rated_at,
     )
 
 
@@ -112,7 +120,7 @@ async def _load_joined_records(
     limit: int | None = None,
 ) -> list[ItemFeatureRecord]:
     stmt = (
-        select(Item, ItemRate.rate_value)
+        select(Item, ItemRate.rate_value, ItemRate.rated_at)
         .join(ItemRate, ItemRate.item_id == Item.id)
         .where(ItemRate.rate_type == rate_type)
         .order_by(Item.id.asc())
@@ -121,10 +129,15 @@ async def _load_joined_records(
         stmt = stmt.limit(limit)
 
     rows = (await session.execute(stmt)).all()
-    tag_map = await _tags_for(session, [item.id for item, _value in rows])
+    tag_map = await _tags_for(session, [item.id for item, _value, _rated_at in rows])
     return [
-        _record_from_item(item, tag_map.get(item.id, []), int(value))
-        for item, value in rows
+        _record_from_item(
+            item,
+            tag_map.get(item.id, []),
+            int(value),
+            rated_at=rated_at,
+        )
+        for item, value, rated_at in rows
     ]
 
 

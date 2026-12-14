@@ -113,6 +113,65 @@ def test_parse_detail_page_falls_back_to_url_and_href_types() -> None:
     }
 
 
+def test_parse_detail_page_magnets_and_sample_images() -> None:
+    html = """
+    <html><body><div class="container">
+      <h3>SSIS-002 Sample rich</h3>
+      <div id="sample-waterfall">
+        <a class="sample-box" href="https://img.test/samples/a.jpg">
+          <img src="https://img.test/samples/a-thumb.jpg">
+        </a>
+        <a class="sample-box" href="/samples/b.jpg"><img src="/samples/b-thumb.jpg"></a>
+        <a class="sample-box" href="https://img.test/samples/a.jpg">duplicate</a>
+      </div>
+      <table id="magnet-table">
+        <tr>
+          <td><a href="magnet:?xt=urn:btih:ABCDEF0123456789ABCDEF0123456789ABCDEF01">磁力鏈接</a></td>
+          <td><span class="magnet-name">SSIS-002 高清中字</span></td>
+          <td>5.25GB</td>
+          <td><span class="btn">高清</span><span class="btn">中字</span></td>
+          <td>2021-05-07</td>
+        </tr>
+        <tr>
+          <td><a href="magnet:?xt=urn:btih:1111111111111111111111111111111111111111">磁力鏈接</a></td>
+          <td><span class="magnet-name">SSIS-002 普通版</span></td>
+          <td>800MB</td>
+          <td>2021-05-08</td>
+        </tr>
+      </table>
+    </div></body></html>
+    """
+    adapter = JavBusAdapter()
+    item = adapter.parse_detail_page(html, "https://www.javbus.com/SSIS-002")
+
+    assert item.sample_images == [
+        "https://img.test/samples/a.jpg",
+        "https://www.javbus.com/samples/b.jpg",
+    ]
+    assert len(item.magnets) == 2
+
+    hd = item.magnets[0]
+    assert hd.magnet_uri.startswith("magnet:?xt=urn:btih:ABCDEF")
+    assert hd.info_hash == "abcdef0123456789abcdef0123456789abcdef01"
+    assert hd.name == "SSIS-002 高清中字"
+    assert hd.size_text == "5.25GB"
+    assert hd.size_bytes == int(5.25 * 1024**3)
+    assert hd.is_hd is True
+    assert hd.has_subtitle is True
+    assert hd.release_date == date(2021, 5, 7)
+
+    plain = item.magnets[1]
+    assert plain.info_hash == "1" * 40
+    assert plain.size_text == "800MB"
+    assert plain.size_bytes == 800 * 1024**2
+    assert plain.is_hd is False
+    assert plain.has_subtitle is False
+    assert plain.release_date == date(2021, 5, 8)
+
+    assert item.meta["magnets"] == 2
+    assert item.meta["sample_images"] == 2
+
+
 def test_build_urls() -> None:
     adapter = JavBusAdapter()
     assert adapter.build_list_url("https://www.javbus.com/", 3) == "https://www.javbus.com/page/3"

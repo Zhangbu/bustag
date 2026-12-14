@@ -1,4 +1,4 @@
-import { api, qs } from "./client";
+import { api, downloadFile, qs } from "./client";
 import type {
   AppSettings,
   CrawlJobResponse,
@@ -7,9 +7,14 @@ import type {
   LoginResponse,
   LocalListResponse,
   MessageResponse,
+  MirrorTestResponse,
   MLJobResponse,
   ModelListResponse,
   ModelVersion,
+  NotificationTestResponse,
+  OnboardingApplyRequest,
+  OnboardingApplyResponse,
+  OnboardingStatus,
   OverviewResponse,
   PaginatedItems,
   PlaybackResponse,
@@ -18,6 +23,7 @@ import type {
   RatingResponse,
   Rule,
   RuleCreate,
+  SimilarItemsResponse,
   TagListResponse,
   TaskJob,
   TaskListResponse,
@@ -80,6 +86,8 @@ export const itemsApi = {
     api<PaginatedItems>(`/items/tagging${qs({ ...params })}`),
   search: (params: SearchParams) => api<PaginatedItems>(`/items${qs({ ...params })}`),
   detail: (itemId: number) => api<ItemDetail>(`/items/${itemId}`),
+  similar: (itemId: number, limit = 6) =>
+    api<SimilarItemsResponse>(`/items/${itemId}/similar${qs({ limit })}`),
   tags: (params: { type?: string; q?: string; limit?: number } = {}) =>
     api<TagListResponse>(`/tags${qs({ ...params })}`),
 };
@@ -142,6 +150,12 @@ export const mlApi = {
     api<ModelVersion>(`/ml/models/${versionId}/activate`, { method: "POST" }),
   remove: (versionId: number) =>
     api<MessageResponse>(`/ml/models/${versionId}`, { method: "DELETE" }),
+  onboardingStatus: () => api<OnboardingStatus>("/ml/onboarding/status"),
+  applyOnboarding: (payload: OnboardingApplyRequest) =>
+    api<OnboardingApplyResponse>("/ml/onboarding/apply", {
+      method: "POST",
+      body: payload,
+    }),
 };
 
 export const tasksApi = {
@@ -164,6 +178,23 @@ export const tasksApi = {
       method: "POST",
       body: url ? { url } : {},
     }),
+  testMirrors: () =>
+    api<MirrorTestResponse>("/crawl/test-mirrors", { method: "POST" }),
+};
+
+export const notificationsApi = {
+  test: (title?: string, body?: string) =>
+    api<NotificationTestResponse>("/notifications/test", {
+      method: "POST",
+      body: title || body ? { ...(title ? { title } : {}), ...(body ? { body } : {}) } : {},
+    }),
+  channels: () => api<string[]>("/notifications/channels"),
+};
+
+export const backupApi = {
+  downloadSqlite: () => downloadFile("/backup/sqlite", "bustag-backup.db"),
+  downloadRatings: (format: "csv" | "json") =>
+    downloadFile(`/backup/ratings?format=${format}`, `bustag-ratings.${format}`),
 };
 
 export const localApi = {

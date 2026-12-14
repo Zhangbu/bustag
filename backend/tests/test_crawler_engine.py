@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import date
 from typing import Any
 
 import httpx
 import pytest
 from app.core.database import AsyncSessionLocal
-from app.crawler.engine import AsyncCrawlerEngine
+from app.crawler.engine import AsyncCrawlerEngine, probe_connection
 from app.crawler.javbus import JavBusAdapter
-from app.models import Item, ItemTag, Tag
+from app.models import Item, ItemMagnet, ItemTag, Tag
 from helpers import FakeTaskContext, create_item
 from sqlalchemy import func, select
 
@@ -33,6 +34,28 @@ def detail_html(fanhao: str, title: str = "A title") -> str:
       </div>
     </div></body></html>
     """
+
+
+def rich_detail_html(fanhao: str, title: str = "A title") -> str:
+    base = detail_html(fanhao, title)
+    extras = f"""
+      <div id="sample-waterfall">
+        <a class="sample-box" href="https://img.test/{fanhao}-sample-1.jpg">
+          <img src="https://img.test/{fanhao}-thumb-1.jpg">
+        </a>
+        <a class="sample-box" href="/samples/{fanhao}-2.jpg"></a>
+      </div>
+      <table id="magnet-table">
+        <tr>
+          <td><a href="magnet:?xt=urn:btih:ABCDEF0123456789ABCDEF0123456789ABCDEF01">磁力鏈接</a></td>
+          <td><span class="magnet-name">{fanhao} 高清版</span></td>
+          <td>5.25GB</td>
+          <td><span class="btn">高清</span><span class="btn">中字</span></td>
+          <td>2024-03-04</td>
+        </tr>
+      </table>
+    """
+    return base.replace("</div></body></html>", f"{extras}</div></body></html>")
 
 
 def list_html(fanhaos: list[str]) -> str:
@@ -312,3 +335,193 @@ def test_engine_client_configuration(proxy: str | None) -> None:
     engine = AsyncCrawlerEngine(proxy=proxy, delay_range=(0, 0))
     assert engine.proxy == proxy
     assert engine.delay_range == (0.0, 0.0)
+
+
+async def test_probe_connection_reports_exception_type_for_empty_message() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("", request=request)
+
+    result = await probe_connection(
+        "https://unreachable.test", transport=httpx.MockTransport(handler)
+    )
+    assert result["ok"] is False
+    assert result["error"] == "ConnectError"
+
+
+async def test_probe_connection_detects_anti_bot_page() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            403,
+            text="<html><title>Just a moment...</title><body>Cloudflare</body></html>",
+            request=request,
+        )
+
+    result = await probe_connection("https://blocked.test", transport=httpx.MockTransport(handler))
+    assert result["ok"] is False
+    assert result["status_code"] == 403
+    assert result["blocked"] is True
+
+
+async def test_engine_raises_anti_bot_and_stops_without_mirror(db_env) -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith("/page/"):
+            return httpx.Response(
+                403,
+                text="<html><head><title>Attention Required! | Cloudflare</title></head></html>",
+                request=request,
+            )
+        return httpx.Response(200, text=detail_html("FAN-001"), request=request)
+
+    engine = AsyncCrawlerEngine(
+        concurrency=1, retries=0, transport=httpx.MockTransport(handler)
+    )
+    async with engine:
+        summary = await engine.crawl(root_url=ROOT, end_page=1, max_count=1)
+
+    assert summary.items_created == 0
+    assert summary.pages_fetched == 0
+    assert summary.errors == 1
+    assert any("Blocked by anti-bot" in message for message in summary.error_messages)
+
+
+async def test_engine_fails_over_to_mirror_on_anti_bot(db_env) -> None:
+    main = "https://main.test"
+    mirror = "https://mirror.test"
+    requested_hosts: list[str] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        requested_hosts.append(request.url.host)
+        if request.url.host == "main.test":
+            return httpx.Response(
+                403,
+                text="<html><title>Just a moment...</title></html>",
+                request=request,
+            )
+        if request.url.path.startswith("/page/"):
+            return httpx.Response(
+                200,
+                text=list_html(["MIR-001"]).replace(ROOT, mirror),
+                request=request,
+            )
+        return httpx.Response(
+            200,
+            text=rich_detail_html(request.url.path.rsplit("/", 1)[-1]),
+            request=request,
+        )
+
+    context = FakeTaskContext()
+    engine = AsyncCrawlerEngine(
+        concurrency=1,
+        retries=0,
+        mirror_urls=[mirror],
+        transport=httpx.MockTransport(handler),
+    )
+    async with engine:
+        summary = await engine.crawl(root_url=main, context=context, end_page=1, max_count=1)
+
+    assert summary.items_created == 1
+    assert summary.active_mirror == mirror
+    assert summary.mirror_switches >= 1
+    assert summary.blocked_mirrors == [main]
+    assert "main.test" in requested_hosts and "mirror.test" in requested_hosts
+
+
+async def test_engine_fails_over_on_network_error(db_env) -> None:
+    main = "https://down.test"
+    mirror = "https://up.test"
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "down.test":
+            raise httpx.ConnectError("", request=request)
+        if request.url.path.startswith("/page/"):
+            return httpx.Response(
+                200,
+                text=list_html(["NET-002"]).replace(ROOT, mirror),
+                request=request,
+            )
+        return httpx.Response(200, text=detail_html("NET-002"), request=request)
+
+    engine = AsyncCrawlerEngine(
+        concurrency=1,
+        retries=0,
+        mirror_urls=[mirror],
+        transport=httpx.MockTransport(handler),
+    )
+    async with engine:
+        summary = await engine.crawl(root_url=main, end_page=1, max_count=1)
+
+    assert summary.items_created == 1
+    assert summary.active_mirror == mirror
+    assert summary.mirror_switches >= 1
+    assert summary.blocked_mirrors == []
+
+
+async def test_engine_merges_existmag_cookie_and_referer(db_env) -> None:
+    requests: list[httpx.Request] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        fanhao = request.url.path.rsplit("/", 1)[-1]
+        return httpx.Response(200, text=detail_html(fanhao), request=request)
+
+    engine = AsyncCrawlerEngine(
+        concurrency=1,
+        retries=0,
+        cookie="session=abc; existmag=none",
+        existmag_cookie=True,
+        referer="https://ref.test/",
+        transport=httpx.MockTransport(handler),
+    )
+    async with engine:
+        summary = await engine.crawl(root_url=ROOT, fanhaos=["COOK-001"])
+
+    assert summary.items_created == 1
+    assert requests
+    cookie = requests[0].headers["Cookie"]
+    assert "session=abc" in cookie
+    assert "existmag=all" in cookie
+    assert "existmag=none" not in cookie
+    assert requests[0].headers["Referer"] == "https://ref.test/"
+
+
+async def test_engine_persists_magnets_and_sample_images_idempotently(db_env) -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith("/page/"):
+            return httpx.Response(
+                200, text=list_html(["MAG-001"]), request=request
+            )
+        fanhao = request.url.path.rsplit("/", 1)[-1]
+        return httpx.Response(200, text=rich_detail_html(fanhao), request=request)
+
+    transport = httpx.MockTransport(handler)
+    engine = AsyncCrawlerEngine(concurrency=1, retries=0, transport=transport)
+    async with engine:
+        first = await engine.crawl(root_url=ROOT, end_page=1, max_count=1)
+    assert first.items_created == 1
+    assert first.magnets_created == 1
+
+    engine = AsyncCrawlerEngine(concurrency=1, retries=0, transport=transport)
+    async with engine:
+        second = await engine.crawl(root_url=ROOT, end_page=1, max_count=1)
+    assert second.items_created == 0
+    assert second.magnets_created == 0
+
+    async with AsyncSessionLocal() as session:
+        item = await session.scalar(select(Item).where(Item.fanhao == "MAG-001"))
+        assert item is not None
+        samples = json.loads(item.sample_images_json or "[]")
+        assert samples == [
+            "https://img.test/MAG-001-sample-1.jpg",
+            "https://site.test/samples/MAG-001-2.jpg",
+        ]
+
+        magnets = (await session.scalars(select(ItemMagnet))).all()
+        assert len(magnets) == 1
+        magnet = magnets[0]
+        assert magnet.info_hash == "abcdef0123456789abcdef0123456789abcdef01"
+        assert magnet.name == "MAG-001 高清版"
+        assert magnet.size_text == "5.25GB"
+        assert magnet.size_bytes == int(5.25 * 1024**3)
+        assert magnet.is_hd is True
+        assert magnet.has_subtitle is True
+        assert magnet.release_date == date(2024, 3, 4)

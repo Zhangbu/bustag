@@ -19,6 +19,20 @@ class CrawledTag:
 
 
 @dataclass(slots=True)
+class CrawledMagnet:
+    """A magnet link parsed from a detail page."""
+
+    magnet_uri: str
+    name: str
+    info_hash: str | None = None
+    size_text: str | None = None
+    size_bytes: int | None = None
+    is_hd: bool = False
+    has_subtitle: bool = False
+    release_date: date | None = None
+
+
+@dataclass(slots=True)
 class CrawledItem:
     fanhao: str
     title: str
@@ -28,6 +42,8 @@ class CrawledItem:
     length_minutes: int | None = None
     series_prefix: str | None = None
     tags: list[CrawledTag] = field(default_factory=list)
+    magnets: list[CrawledMagnet] = field(default_factory=list)
+    sample_images: list[str] = field(default_factory=list)
     meta: dict[str, Any] = field(default_factory=dict)
 
 
@@ -53,4 +69,10 @@ class BaseSiteAdapter(ABC):
         """Parse a detail page into a :class:`CrawledItem`."""
 
 
-__all__ = ["BaseSiteAdapter", "CrawledItem", "CrawledTag", "FANHAO_PATTERN"]
+__all__ = [
+    "BaseSiteAdapter",
+    "CrawledItem",
+    "CrawledMagnet",
+    "CrawledTag",
+    "FANHAO_PATTERN",
+]
