@@ -24,6 +24,7 @@ class JobType(str, Enum):
     RECOMMEND = "recommend"
     LOCAL_SCAN = "local_scan"
     IMPORT_DB = "import_db"
+    VISUAL_INDEX = "visual_index"
 
 
 class User(Base):

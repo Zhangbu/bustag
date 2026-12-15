@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from typing import Literal
 
@@ -11,7 +12,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, DbSession
 from app.ml.similarity import find_similar_items
-from app.models import Item, ItemRate, ItemTag, PreferenceRule, RateType, RateValue, Tag
+from app.models import (
+    Item,
+    ItemNote,
+    ItemRate,
+    ItemTag,
+    PreferenceRule,
+    RateType,
+    RateValue,
+    Tag,
+)
+from app.models.base import utcnow
+from app.schemas.collection import ItemNoteRead, ItemNoteUpdate
 from app.schemas.item import (
     ItemDetail,
     ItemRead,
@@ -24,11 +36,14 @@ from app.schemas.item import (
 from app.services.presenters import (
     build_item_detail,
     build_item_read,
+    load_item_collection_ids,
     load_item_magnets,
+    load_item_notes,
     load_item_rates,
     load_item_tags,
     load_local_items,
     pagination,
+    parse_custom_tags,
 )
 
 router = APIRouter(prefix="/items", tags=["items"])
@@ -307,16 +322,19 @@ async def similar_items(
     _user: CurrentUser,
     db: DbSession,
     limit: int = Query(default=8, ge=1, le=50),
+    mode: Literal["tags", "visual", "hybrid"] = Query(default="tags"),
 ) -> SimilarItemsResponse:
-    """Return the items most similar to *item_id* using model features.
+    """Return the items most similar to *item_id*.
 
-    Falls back to a temporary TF-IDF encoder when no model is active.
+    ``mode`` selects tag/metadata similarity, cached-cover visual similarity,
+    or a hybrid blend that gracefully falls back to tags when no visual
+    embedding exists.
     """
     item = await db.get(Item, item_id)
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
 
-    results = await find_similar_items(db, item_id, limit=limit)
+    results = await find_similar_items(db, item_id, limit=limit, mode=mode)
     if not results:
         return SimilarItemsResponse(items=[])
 
@@ -333,6 +351,51 @@ async def similar_items(
     )
 
 
+@router.put("/{item_id}/note", response_model=ItemNoteRead)
+async def upsert_item_note(
+    item_id: int,
+    payload: ItemNoteUpdate,
+    _user: CurrentUser,
+    db: DbSession,
+) -> ItemNoteRead:
+    """Create or update the private note and custom tags for an item."""
+    item = await db.get(Item, item_id)
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
+
+    custom_tags: list[str] = []
+    seen: set[str] = set()
+    for raw in payload.custom_tags:
+        tag = str(raw).strip()
+        if not tag or tag in seen:
+            continue
+        seen.add(tag)
+        custom_tags.append(tag)
+
+    note = await db.scalar(select(ItemNote).where(ItemNote.item_id == item_id))
+    now = utcnow()
+    if note is None:
+        note = ItemNote(
+            item_id=item_id,
+            note=payload.note,
+            custom_tags_json=json.dumps(custom_tags, ensure_ascii=False),
+            updated_at=now,
+        )
+        db.add(note)
+    else:
+        note.note = payload.note
+        note.custom_tags_json = json.dumps(custom_tags, ensure_ascii=False)
+        note.updated_at = now
+    await db.commit()
+    await db.refresh(note)
+    return ItemNoteRead(
+        item_id=note.item_id,
+        note=note.note,
+        custom_tags=parse_custom_tags(note.custom_tags_json),
+        updated_at=note.updated_at,
+    )
+
+
 @router.get("/{item_id}", response_model=ItemDetail)
 async def get_item(item_id: int, _user: CurrentUser, db: DbSession) -> ItemDetail:
     item = await db.get(Item, item_id)
@@ -343,12 +406,16 @@ async def get_item(item_id: int, _user: CurrentUser, db: DbSession) -> ItemDetai
     rates = await load_item_rates(db, [item.id])
     locals_ = await load_local_items(db, [item.id])
     magnets = await load_item_magnets(db, [item.id])
+    notes = await load_item_notes(db, [item.id])
+    collection_ids = await load_item_collection_ids(db, [item.id])
     return build_item_detail(
         item,
         tags=tags,
         rate=rates.get(item.id),
         local=locals_.get(item.id),
         magnets=magnets.get(item.id, []),
+        note=notes.get(item.id),
+        collection_ids=collection_ids.get(item.id, []),
     )
 
 

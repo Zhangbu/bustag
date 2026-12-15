@@ -1,9 +1,28 @@
 import { api, downloadFile, qs } from "./client";
 import type {
+  AIReportListResponse,
+  AIReportRead,
+  AITestResponse,
   AppSettings,
+  CollectionCreate,
+  CollectionItemAddResponse,
+  CollectionRead,
+  CollectionUpdate,
+  ConvertRatingsRequest,
+  ConvertRatingsResponse,
   CrawlJobResponse,
+  CrawlMissingResponse,
+  DeleteActivitiesResponse,
+  ExternalActivityListResponse,
+  ExternalActivityType,
+  ExternalAnalyticsResponse,
+  ExternalImportResponse,
+  ExternalPlatform,
+  ExternalSyncRequest,
+  ExternalSyncResponse,
   ImportFanhaosResponse,
   ItemDetail,
+  ItemNoteRead,
   LoginResponse,
   LocalListResponse,
   MessageResponse,
@@ -11,6 +30,7 @@ import type {
   MLJobResponse,
   ModelListResponse,
   ModelVersion,
+  NLSearchResponse,
   NotificationTestResponse,
   OnboardingApplyRequest,
   OnboardingApplyResponse,
@@ -24,6 +44,12 @@ import type {
   Rule,
   RuleCreate,
   SimilarItemsResponse,
+  SimilarityMode,
+  SubscriptionCreate,
+  SubscriptionFeedResponse,
+  SubscriptionMarkReadResponse,
+  SubscriptionRead,
+  SubscriptionUpdate,
   TagListResponse,
   TaskJob,
   TaskListResponse,
@@ -57,6 +83,15 @@ export interface SearchParams {
   page_size?: number;
 }
 
+export interface ExternalActivityParams {
+  platform?: string;
+  activity_type?: string;
+  matched?: boolean;
+  q?: string;
+  page?: number;
+  page_size?: number;
+}
+
 export interface TaskListParams {
   status?: string;
   job_type?: string;
@@ -86,17 +121,22 @@ export const itemsApi = {
     api<PaginatedItems>(`/items/tagging${qs({ ...params })}`),
   search: (params: SearchParams) => api<PaginatedItems>(`/items${qs({ ...params })}`),
   detail: (itemId: number) => api<ItemDetail>(`/items/${itemId}`),
-  similar: (itemId: number, limit = 6) =>
-    api<SimilarItemsResponse>(`/items/${itemId}/similar${qs({ limit })}`),
+  similar: (itemId: number, limit = 6, mode: SimilarityMode = "tags") =>
+    api<SimilarItemsResponse>(`/items/${itemId}/similar${qs({ limit, mode })}`),
   tags: (params: { type?: string; q?: string; limit?: number } = {}) =>
     api<TagListResponse>(`/tags${qs({ ...params })}`),
+  saveNote: (itemId: number, note: string, customTags: string[]) =>
+    api<ItemNoteRead>(`/items/${itemId}/note`, {
+      method: "PUT",
+      body: { note, custom_tags: customTags },
+    }),
 };
 
 export const ratingsApi = {
-  rate: (itemId: number, rateValue: 0 | 1) =>
+  rate: (itemId: number, rateValue: 0 | 1, strength = 1) =>
     api<RatingResponse>(`/ratings/${itemId}`, {
       method: "POST",
-      body: { rate_value: rateValue },
+      body: { rate_value: rateValue, strength },
     }),
   correct: (itemId: number, isCorrect: boolean) =>
     api<RatingResponse>(`/ratings/${itemId}/correct`, {
@@ -105,11 +145,135 @@ export const ratingsApi = {
     }),
   undo: (itemId: number) =>
     api<MessageResponse>(`/ratings/${itemId}`, { method: "DELETE" }),
-  batch: (itemIds: number[], rateValue: 0 | 1) =>
+  batch: (itemIds: number[], rateValue: 0 | 1, strength = 1) =>
     api<{ updated: number; missing: number[] }>("/ratings/batch", {
       method: "POST",
-      body: { item_ids: itemIds, rate_value: rateValue },
+      body: { item_ids: itemIds, rate_value: rateValue, strength },
     }),
+};
+
+export const collectionsApi = {
+  list: () => api<CollectionRead[]>("/collections"),
+  create: (payload: CollectionCreate) =>
+    api<CollectionRead>("/collections", { method: "POST", body: payload }),
+  update: (collectionId: number, payload: CollectionUpdate) =>
+    api<CollectionRead>(`/collections/${collectionId}`, {
+      method: "PATCH",
+      body: payload,
+    }),
+  remove: (collectionId: number) =>
+    api<MessageResponse>(`/collections/${collectionId}`, { method: "DELETE" }),
+  items: (collectionId: number, page = 1, pageSize = 24) =>
+    api<PaginatedItems>(
+      `/collections/${collectionId}/items${qs({ page, page_size: pageSize })}`,
+    ),
+  addItem: (collectionId: number, itemId: number) =>
+    api<CollectionItemAddResponse>(`/collections/${collectionId}/items`, {
+      method: "POST",
+      body: { item_id: itemId },
+    }),
+  removeItem: (collectionId: number, itemId: number) =>
+    api<MessageResponse>(`/collections/${collectionId}/items/${itemId}`, {
+      method: "DELETE",
+    }),
+};
+
+export const subscriptionsApi = {
+  list: () => api<SubscriptionRead[]>("/subscriptions"),
+  create: (payload: SubscriptionCreate) =>
+    api<SubscriptionRead>("/subscriptions", { method: "POST", body: payload }),
+  update: (subscriptionId: number, payload: SubscriptionUpdate) =>
+    api<SubscriptionRead>(`/subscriptions/${subscriptionId}`, {
+      method: "PATCH",
+      body: payload,
+    }),
+  remove: (subscriptionId: number) =>
+    api<MessageResponse>(`/subscriptions/${subscriptionId}`, {
+      method: "DELETE",
+    }),
+  feed: (page = 1, pageSize = 24) =>
+    api<SubscriptionFeedResponse>(
+      `/subscriptions/feed${qs({ page, page_size: pageSize })}`,
+    ),
+  markRead: () =>
+    api<SubscriptionMarkReadResponse>("/subscriptions/mark-read", {
+      method: "POST",
+    }),
+};
+
+export const externalApi = {
+  activities: (params: ExternalActivityParams = {}) =>
+    api<ExternalActivityListResponse>(
+      `/external/activities${qs({ ...params })}`,
+    ),
+  importFile: (
+    file: File,
+    defaultActivityType: ExternalActivityType = "watch",
+    onlySupportedPlatforms = true,
+  ) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api<ExternalImportResponse>(
+      `/external/import/file${qs({
+        default_activity_type: defaultActivityType,
+        only_supported_platforms: onlySupportedPlatforms,
+      })}`,
+      { method: "POST", form },
+    );
+  },
+  importJson: (
+    records: unknown,
+    defaultActivityType: ExternalActivityType = "watch",
+  ) =>
+    api<ExternalImportResponse>(
+      `/external/import/json${qs({ default_activity_type: defaultActivityType })}`,
+      { method: "POST", body: records },
+    ),
+  sync: (payload: ExternalSyncRequest) =>
+    api<ExternalSyncResponse>("/external/sync", {
+      method: "POST",
+      body: payload,
+    }),
+  analytics: () => api<ExternalAnalyticsResponse>("/external/analytics"),
+  convertRatings: (payload: ConvertRatingsRequest) =>
+    api<ConvertRatingsResponse>("/external/convert-ratings", {
+      method: "POST",
+      body: payload,
+    }),
+  crawlMissing: () =>
+    api<CrawlMissingResponse>("/external/crawl-missing", { method: "POST" }),
+  deleteActivity: (activityId: number) =>
+    api<MessageResponse>(`/external/activities/${activityId}`, {
+      method: "DELETE",
+    }),
+  clearActivities: (platform?: ExternalPlatform | string) =>
+    api<DeleteActivitiesResponse>(
+      `/external/activities${qs({ platform })}`,
+      { method: "DELETE" },
+    ),
+};
+
+export const aiApi = {
+  tasteReport: (forceLocal = false) =>
+    api<AIReportRead>("/ai/taste-report", {
+      method: "POST",
+      body: { force_local: forceLocal },
+    }),
+  reports: () => api<AIReportListResponse>("/ai/reports"),
+  removeReport: (reportId: number) =>
+    api<MessageResponse>(`/ai/reports/${reportId}`, { method: "DELETE" }),
+  nlSearch: (query: string, page = 1, pageSize = 20) =>
+    api<NLSearchResponse>("/ai/nl-search", {
+      method: "POST",
+      body: { query, page, page_size: pageSize },
+    }),
+  test: (payload: {
+    api_base?: string;
+    api_key?: string;
+    model?: string;
+    timeout_seconds?: number;
+  } = {}) =>
+    api<AITestResponse>("/ai/test", { method: "POST", body: payload }),
 };
 
 export const statsApi = {
@@ -146,6 +310,7 @@ export const mlApi = {
       method: "POST",
       body: { recompute_existing: recomputeExisting },
     }),
+  visualIndex: () => api<MLJobResponse>("/ml/visual-index", { method: "POST" }),
   activate: (versionId: number) =>
     api<ModelVersion>(`/ml/models/${versionId}/activate`, { method: "POST" }),
   remove: (versionId: number) =>

@@ -51,6 +51,11 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "notify.telegram_chat_id": "",
     "notify.bark_url": "",
     "notify.wecom_url": "",
+    "ai.api_base": "",
+    "ai.api_key": "",
+    "ai.model": "",
+    "ai.timeout_seconds": "45",
+    "ai.embedding_endpoint": "",
 }
 
 SENSITIVE_KEYS = frozenset(
@@ -61,6 +66,7 @@ SENSITIVE_KEYS = frozenset(
         "notify.telegram_token",
         "notify.bark_url",
         "notify.wecom_url",
+        "ai.api_key",
     }
 )
 MASKED_VALUE = "***"

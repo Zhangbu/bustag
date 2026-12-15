@@ -1,15 +1,20 @@
 """Item-to-item similarity.
 
-The active model's fitted feature transformer is reused when available so the
-similarity space matches the recommender. Without a model, a temporary TF-IDF
-vectoriser over namespaced tags and the series prefix provides a graceful
-fallback.
+Supports three modes:
+
+* ``tags``   - tag/series metadata cosine similarity (model transformer or
+  TF-IDF fallback), preserving the v1.0 behaviour;
+* ``visual`` - cosine similarity over cached cover visual embeddings stored in
+  ``item_embeddings(modality='visual')``;
+* ``hybrid`` - weighted blend of tag similarity (0.65) and visual similarity
+  (0.35), smoothly falling back to tags when a visual vector is missing.
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+import json
+from typing import Any, Literal
 
 import numpy as np
 from sqlalchemy import select
@@ -23,10 +28,15 @@ from app.ml.features import (
     records_to_matrix,
 )
 from app.ml.predictor import load_active_model_version, load_pipeline
-from app.models import Item
+from app.ml.vision import MODALITY_VISUAL
+from app.models import Item, ItemEmbedding
 from app.services.presenters import load_item_tags
 
 logger = get_logger("ml.similarity")
+
+SimilarityMode = Literal["tags", "visual", "hybrid"]
+TAG_WEIGHT = 0.65
+VISUAL_WEIGHT = 0.35
 
 
 async def _load_candidates(
@@ -82,29 +92,13 @@ def _encode_with_model(version: Any, records: list[ItemFeatureRecord]) -> Any:
     return transformer.transform(records_to_matrix(records))
 
 
-async def find_similar_items(
+async def _tag_similarities(
     session: AsyncSession,
-    item_id: int,
-    limit: int = 8,
-) -> list[tuple[Item, float]]:
-    """Return up to *limit* items most similar to *item_id*.
-
-    Scores are cosine similarities in ``[0.0, 1.0]`` rounded to four decimal
-    places, ordered from most to least similar. The target item is excluded.
-    """
-    limit = max(0, int(limit))
-    if limit == 0:
-        return []
-
-    items, records = await _load_candidates(session)
-    if len(records) < 2:
-        return []
-
-    index_by_id = {item.id: index for index, item in enumerate(items)}
-    target_index = index_by_id.get(item_id)
-    if target_index is None:
-        return []
-
+    items: list[Item],
+    records: list[ItemFeatureRecord],
+    target_index: int,
+) -> dict[int, float]:
+    """Cosine similarity over the tag/model feature space keyed by item id."""
     encoded: Any = None
     version = await load_active_model_version(session)
     if version is not None:
@@ -120,7 +114,7 @@ async def find_similar_items(
     if encoded is None:
         encoded = await asyncio.to_thread(_fallback_encode, records)
     if encoded is None:
-        return []
+        return {}
 
     from sklearn.metrics.pairwise import cosine_similarity
 
@@ -132,18 +126,130 @@ async def find_similar_items(
         encoded,
     )
     row = np.asarray(scores).ravel()
-
-    ranked: list[tuple[Item, float]] = []
+    result: dict[int, float] = {}
     for index, raw_score in enumerate(row):
         if index == target_index:
             continue
         similarity = round(min(1.0, max(0.0, float(raw_score))), 4)
-        if similarity <= 0.0:
-            continue
-        ranked.append((items[index], similarity))
+        if similarity > 0.0:
+            result[items[index].id] = similarity
+    return result
 
+
+async def _load_visual_vectors(
+    session: AsyncSession,
+    item_ids: list[int],
+) -> dict[int, np.ndarray]:
+    if not item_ids:
+        return {}
+    rows = (
+        await session.scalars(
+            select(ItemEmbedding).where(
+                ItemEmbedding.modality == MODALITY_VISUAL,
+                ItemEmbedding.item_id.in_(item_ids),
+            )
+        )
+    ).all()
+    vectors: dict[int, np.ndarray] = {}
+    for row in rows:
+        try:
+            parsed = json.loads(row.vector_json)
+            vector = np.asarray(parsed, dtype=np.float32).ravel()
+        except (TypeError, ValueError):
+            continue
+        if vector.size == 0:
+            continue
+        norm = float(np.linalg.norm(vector))
+        if norm <= 1e-12:
+            continue
+        vectors[row.item_id] = vector / norm
+    return vectors
+
+
+def _visual_cosine(target_id: int, vectors: dict[int, np.ndarray]) -> dict[int, float]:
+    target = vectors.get(target_id)
+    if target is None:
+        return {}
+    scores: dict[int, float] = {}
+    for item_id, vector in vectors.items():
+        if item_id == target_id or vector.shape != target.shape:
+            continue
+        similarity = round(
+            min(1.0, max(0.0, float(np.dot(target, vector)))), 4
+        )
+        if similarity > 0.0:
+            scores[item_id] = similarity
+    return scores
+
+
+async def find_similar_items(
+    session: AsyncSession,
+    item_id: int,
+    limit: int = 8,
+    mode: SimilarityMode = "tags",
+) -> list[tuple[Item, float]]:
+    """Return up to *limit* items most similar to *item_id*.
+
+    Scores are cosine similarities in ``[0.0, 1.0]`` rounded to four decimal
+    places, ordered from most to least similar. The target item is excluded.
+    """
+    limit = max(0, int(limit))
+    if limit == 0:
+        return []
+
+    if mode not in ("tags", "visual", "hybrid"):
+        mode = "tags"
+
+    items, records = await _load_candidates(session)
+    if len(records) < 2:
+        return []
+
+    index_by_id = {item.id: index for index, item in enumerate(items)}
+    target_index = index_by_id.get(item_id)
+    if target_index is None:
+        return []
+
+    item_by_id = {item.id: item for item in items}
+
+    tag_scores: dict[int, float]
+    if mode in ("tags", "hybrid"):
+        tag_scores = await _tag_similarities(session, items, records, target_index)
+    else:
+        tag_scores = {}
+
+    visual_scores: dict[int, float] = {}
+    visual_available = False
+    if mode in ("visual", "hybrid"):
+        vectors = await _load_visual_vectors(session, list(item_by_id))
+        visual_available = item_id in vectors and bool(vectors)
+        visual_scores = _visual_cosine(item_id, vectors)
+
+    if mode == "tags":
+        combined = dict(tag_scores)
+    elif mode == "visual":
+        combined = dict(visual_scores)
+    else:
+        combined = {}
+        candidate_ids = set(tag_scores) | set(visual_scores)
+        for candidate_id in candidate_ids:
+            tag_score = tag_scores.get(candidate_id, 0.0)
+            visual_score = visual_scores.get(candidate_id)
+            if visual_available and visual_score is not None:
+                score = TAG_WEIGHT * tag_score + VISUAL_WEIGHT * visual_score
+            else:
+                # Missing visual vector: smoothly fall back to tag similarity.
+                score = tag_score
+            rounded = round(min(1.0, max(0.0, float(score))), 4)
+            if rounded > 0.0:
+                combined[candidate_id] = rounded
+
+    ranked: list[tuple[Item, float]] = [
+        (item_by_id[candidate_id], similarity)
+        for candidate_id, similarity in combined.items()
+        if similarity > 0.0 and candidate_id in item_by_id
+    ]
     ranked.sort(key=lambda pair: (-pair[1], pair[0].id))
     return ranked[:limit]
 
 
-__all__ = ["find_similar_items"]
+__all__ = ["SimilarityMode", "find_similar_items"]

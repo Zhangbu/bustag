@@ -55,6 +55,7 @@ class TrainingResult:
     cv_folds: int
     candidates: list[dict[str, Any]]
     time_decay_half_life_days: float = 180.0
+    strength_weighting_enabled: bool = False
     pipeline: Any = field(repr=False, default=None)
 
     def metrics_payload(self) -> dict[str, Any]:
@@ -66,6 +67,7 @@ class TrainingResult:
             },
             "time_decay_half_life_days": self.time_decay_half_life_days,
             "time_decay_enabled": self.time_decay_half_life_days > 0,
+            "strength_weighting_enabled": self.strength_weighting_enabled,
             "candidates": self.candidates,
         }
 
@@ -85,6 +87,7 @@ class TrainingResult:
             "roc_auc": self.roc_auc,
             "cv_folds": self.cv_folds,
             "time_decay_half_life_days": self.time_decay_half_life_days,
+            "strength_weighting_enabled": self.strength_weighting_enabled,
             "candidates": self.candidates,
         }
 
@@ -196,6 +199,36 @@ def compute_time_decay_weights(
     return weights
 
 
+def _strength_weights(records: list[ItemFeatureRecord]) -> np.ndarray:
+    return np.asarray(
+        [max(1, int(record.strength or 1)) for record in records],
+        dtype=float,
+    )
+
+
+def compute_sample_weights(
+    records: list[ItemFeatureRecord],
+    half_life_days: float = 180.0,
+    now: datetime | None = None,
+) -> np.ndarray | None:
+    """Combine time-decay and rating-strength weights.
+
+    ``strength=2`` (favourite / strongest signal) doubles a sample's weight.
+    When time decay is disabled but at least one sample has ``strength > 1``,
+    the strength-only weights are returned. Returns ``None`` when neither
+    weighting mechanism is active.
+    """
+    time_weights = compute_time_decay_weights(records, half_life_days, now)
+    strengths = _strength_weights(records)
+    has_strength = bool(np.any(strengths > 1.0))
+
+    if time_weights is None:
+        return strengths if has_strength else None
+    if has_strength:
+        return time_weights * strengths
+    return time_weights
+
+
 def _evaluate_candidate(
     name: str,
     pipeline: Any,
@@ -292,7 +325,8 @@ def run_training(
     y = np.asarray([int(record.label or 0) for record in records], dtype=int)
     n_splits, negative, positive = validate_training_set(y, min_samples=min_samples)
     features = records_to_matrix(records)
-    sample_weight = compute_time_decay_weights(records, half_life_days)
+    strength_weighting = any(int(record.strength or 1) > 1 for record in records)
+    sample_weight = compute_sample_weights(records, half_life_days)
 
     candidates = [
         _evaluate_candidate(
@@ -331,6 +365,7 @@ def run_training(
         cv_folds=n_splits,
         candidates=candidates,
         time_decay_half_life_days=float(half_life_days),
+        strength_weighting_enabled=strength_weighting,
         pipeline=pipeline,
     )
 
@@ -368,6 +403,7 @@ __all__ = [
     "MIN_TRAIN_NUM",
     "TrainingResult",
     "build_candidates",
+    "compute_sample_weights",
     "compute_time_decay_weights",
     "register_model",
     "run_training",

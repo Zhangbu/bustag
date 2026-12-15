@@ -45,19 +45,23 @@ async def _require_item(db: AsyncSession, item_id: int) -> Item:
     return item
 
 
-async def _apply_user_rate(db: AsyncSession, item: Item, rate_value: int) -> ItemRate:
+async def _apply_user_rate(
+    db: AsyncSession, item: Item, rate_value: int, strength: int = 1
+) -> ItemRate:
     rate = await db.scalar(select(ItemRate).where(ItemRate.item_id == item.id))
     if rate is None:
         rate = ItemRate(
             item_id=item.id,
             rate_type=int(RateType.USER_RATE),
             rate_value=int(rate_value),
+            strength=int(strength),
             rated_at=utcnow(),
         )
         db.add(rate)
     else:
         rate.rate_type = int(RateType.USER_RATE)
         rate.rate_value = int(rate_value)
+        rate.strength = int(strength)
         rate.rated_at = utcnow()
     return rate
 
@@ -93,12 +97,14 @@ async def batch_rate(
                     item_id=item.id,
                     rate_type=int(RateType.USER_RATE),
                     rate_value=payload.rate_value,
+                    strength=payload.strength,
                     rated_at=now,
                 )
             )
         else:
             rate.rate_type = int(RateType.USER_RATE)
             rate.rate_value = payload.rate_value
+            rate.strength = payload.strength
             rate.rated_at = now
 
     await db.commit()
@@ -116,7 +122,7 @@ async def rate_item(
 ) -> RatingResponse:
     """Create or update a user rating (like / dislike)."""
     item = await _require_item(db, item_id)
-    rate = await _apply_user_rate(db, item, payload.rate_value)
+    rate = await _apply_user_rate(db, item, payload.rate_value, payload.strength)
     await db.commit()
     await db.refresh(rate)
     await _trigger_auto_retrain(request, db)
@@ -148,6 +154,8 @@ async def correct_recommendation(
         rate.rate_value = int(
             RateValue.DISLIKE if rate.rate_value == int(RateValue.LIKE) else RateValue.LIKE
         )
+    if not rate.strength:
+        rate.strength = 1
     rate.rated_at = utcnow()
 
     await db.commit()

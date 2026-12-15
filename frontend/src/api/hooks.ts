@@ -6,7 +6,10 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  aiApi,
   authApi,
+  collectionsApi,
+  externalApi,
   itemsApi,
   localApi,
   mlApi,
@@ -15,15 +18,28 @@ import {
   rulesApi,
   settingsApi,
   statsApi,
+  subscriptionsApi,
   tasksApi,
 } from "./endpoints";
 import type {
+  ExternalActivityParams,
   RecommendationParams,
   SearchParams,
   TaggingParams,
   TaskListParams,
 } from "./endpoints";
-import type { OnboardingApplyRequest, RuleCreate } from "./types";
+import type {
+  CollectionCreate,
+  CollectionUpdate,
+  ConvertRatingsRequest,
+  ExternalActivityType,
+  ExternalPlatform,
+  OnboardingApplyRequest,
+  RuleCreate,
+  SimilarityMode,
+  SubscriptionCreate,
+  SubscriptionUpdate,
+} from "./types";
 import { markDefaultPassword } from "../lib/storage";
 
 export const queryKeys = {
@@ -39,9 +55,19 @@ export const queryKeys = {
   models: ["ml", "models"] as const,
   onboarding: ["ml", "onboarding"] as const,
   itemDetail: (itemId: number) => ["items", "detail", itemId] as const,
-  similar: (itemId: number) => ["items", "similar", itemId] as const,
+  similar: (itemId: number, mode: SimilarityMode) =>
+    ["items", "similar", itemId, mode] as const,
   tasks: (params: TaskListParams) => ["tasks", params] as const,
   local: (page: number) => ["local", page] as const,
+  collections: ["collections"] as const,
+  collectionItems: (collectionId: number, page: number) =>
+    ["collections", collectionId, "items", page] as const,
+  subscriptions: ["subscriptions"] as const,
+  subscriptionFeed: (page: number) => ["subscriptions", "feed", page] as const,
+  externalActivities: (params: ExternalActivityParams) =>
+    ["external", "activities", params] as const,
+  externalAnalytics: ["external", "analytics"] as const,
+  aiReports: ["ai", "reports"] as const,
 };
 
 export function useMe() {
@@ -120,10 +146,14 @@ export function useItemDetail(itemId: number | null | undefined, enabled = true)
   });
 }
 
-export function useSimilarItems(itemId: number | null | undefined, enabled = true) {
+export function useSimilarItems(
+  itemId: number | null | undefined,
+  mode: SimilarityMode = "tags",
+  enabled = true,
+) {
   return useQuery({
-    queryKey: queryKeys.similar(itemId ?? 0),
-    queryFn: () => itemsApi.similar(itemId as number),
+    queryKey: queryKeys.similar(itemId ?? 0, mode),
+    queryFn: () => itemsApi.similar(itemId as number, 6, mode),
     enabled: enabled && typeof itemId === "number" && itemId > 0,
     staleTime: 60 * 1000,
   });
@@ -359,8 +389,15 @@ export function usePlayLocal() {
 export function useRateItem() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ itemId, value }: { itemId: number; value: 0 | 1 }) =>
-      ratingsApi.rate(itemId, value),
+    mutationFn: ({
+      itemId,
+      value,
+      strength = 1,
+    }: {
+      itemId: number;
+      value: 0 | 1;
+      strength?: number;
+    }) => ratingsApi.rate(itemId, value, strength),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ["items"] });
       await client.invalidateQueries({ queryKey: queryKeys.overview });
@@ -387,6 +424,374 @@ export function useUndoRating() {
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ["items"] });
       await client.invalidateQueries({ queryKey: queryKeys.overview });
+    },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Notes, collections and subscriptions                                 */
+/* ------------------------------------------------------------------ */
+
+export function useSaveItemNote() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      itemId,
+      note,
+      customTags,
+    }: {
+      itemId: number;
+      note: string;
+      customTags: string[];
+    }) => itemsApi.saveNote(itemId, note, customTags),
+    onSuccess: async (_data, variables) => {
+      await client.invalidateQueries({
+        queryKey: queryKeys.itemDetail(variables.itemId),
+      });
+      await client.invalidateQueries({ queryKey: ["items"] });
+    },
+  });
+}
+
+export function useCollections(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.collections,
+    queryFn: collectionsApi.list,
+    enabled,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useCollectionItems(collectionId: number | null, page: number) {
+  return useQuery({
+    queryKey: queryKeys.collectionItems(collectionId ?? 0, page),
+    queryFn: () => collectionsApi.items(collectionId as number, page),
+    enabled: typeof collectionId === "number" && collectionId > 0,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreateCollection() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CollectionCreate) => collectionsApi.create(payload),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.collections });
+    },
+  });
+}
+
+export function useUpdateCollection() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      collectionId,
+      payload,
+    }: {
+      collectionId: number;
+      payload: CollectionUpdate;
+    }) => collectionsApi.update(collectionId, payload),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.collections });
+    },
+  });
+}
+
+export function useDeleteCollection() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (collectionId: number) =>
+      collectionsApi.remove(collectionId),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.collections });
+    },
+  });
+}
+
+export function useAddToCollection() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      collectionId,
+      itemId,
+    }: {
+      collectionId: number;
+      itemId: number;
+    }) => collectionsApi.addItem(collectionId, itemId),
+    onSuccess: async (_data, variables) => {
+      await client.invalidateQueries({ queryKey: queryKeys.collections });
+      await client.invalidateQueries({
+        queryKey: queryKeys.itemDetail(variables.itemId),
+      });
+    },
+  });
+}
+
+export function useRemoveFromCollection() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      collectionId,
+      itemId,
+    }: {
+      collectionId: number;
+      itemId: number;
+    }) => collectionsApi.removeItem(collectionId, itemId),
+    onSuccess: async (_data, variables) => {
+      await client.invalidateQueries({ queryKey: queryKeys.collections });
+      await client.invalidateQueries({
+        queryKey: queryKeys.itemDetail(variables.itemId),
+      });
+      await client.invalidateQueries({ queryKey: ["collections"] });
+    },
+  });
+}
+
+export function useSubscriptions(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.subscriptions,
+    queryFn: subscriptionsApi.list,
+    enabled,
+  });
+}
+
+export function useSubscriptionFeed(page: number) {
+  return useQuery({
+    queryKey: queryKeys.subscriptionFeed(page),
+    queryFn: () => subscriptionsApi.feed(page),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreateSubscription() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: SubscriptionCreate) =>
+      subscriptionsApi.create(payload),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.subscriptions });
+      await client.invalidateQueries({ queryKey: ["subscriptions"] });
+    },
+  });
+}
+
+export function useUpdateSubscription() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      subscriptionId,
+      payload,
+    }: {
+      subscriptionId: number;
+      payload: SubscriptionUpdate;
+    }) => subscriptionsApi.update(subscriptionId, payload),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["subscriptions"] });
+    },
+  });
+}
+
+export function useDeleteSubscription() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (subscriptionId: number) =>
+      subscriptionsApi.remove(subscriptionId),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["subscriptions"] });
+    },
+  });
+}
+
+export function useMarkSubscriptionsRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: subscriptionsApi.markRead,
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["subscriptions"] });
+    },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* External platform history                                            */
+/* ------------------------------------------------------------------ */
+
+export function useExternalActivities(params: ExternalActivityParams) {
+  return useQuery({
+    queryKey: queryKeys.externalActivities(params),
+    queryFn: () => externalApi.activities(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useExternalAnalytics() {
+  return useQuery({
+    queryKey: queryKeys.externalAnalytics,
+    queryFn: externalApi.analytics,
+  });
+}
+
+function invalidateExternal(client: ReturnType<typeof useQueryClient>) {
+  return client.invalidateQueries({ queryKey: ["external"] });
+}
+
+export function useImportExternalFile() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      file,
+      defaultActivityType = "watch",
+    }: {
+      file: File;
+      defaultActivityType?: ExternalActivityType;
+    }) => externalApi.importFile(file, defaultActivityType),
+    onSuccess: async () => {
+      await invalidateExternal(client);
+    },
+  });
+}
+
+export function useImportExternalJson() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      records,
+      defaultActivityType = "watch",
+    }: {
+      records: unknown;
+      defaultActivityType?: ExternalActivityType;
+    }) => externalApi.importJson(records, defaultActivityType),
+    onSuccess: async () => {
+      await invalidateExternal(client);
+    },
+  });
+}
+
+export function useExternalSync() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      platform: ExternalPlatform;
+      url: string;
+      cookie: string;
+      activity_type?: ExternalActivityType;
+    }) => externalApi.sync(payload),
+    onSuccess: async () => {
+      await invalidateExternal(client);
+    },
+  });
+}
+
+export function useConvertExternalRatings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ConvertRatingsRequest) =>
+      externalApi.convertRatings(payload),
+    onSuccess: async (_data, variables) => {
+      if (!variables.dry_run) {
+        await invalidateExternal(client);
+        await client.invalidateQueries({ queryKey: ["items"] });
+        await client.invalidateQueries({ queryKey: queryKeys.overview });
+      }
+    },
+  });
+}
+
+export function useCrawlMissingExternal() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: externalApi.crawlMissing,
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["tasks"] });
+      await invalidateExternal(client);
+    },
+  });
+}
+
+export function useDeleteExternalActivity() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (activityId: number) =>
+      externalApi.deleteActivity(activityId),
+    onSuccess: async () => {
+      await invalidateExternal(client);
+    },
+  });
+}
+
+export function useClearExternalActivities() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (platform?: ExternalPlatform | string) =>
+      externalApi.clearActivities(platform),
+    onSuccess: async () => {
+      await invalidateExternal(client);
+    },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* AI reports, NL search and visual index                               */
+/* ------------------------------------------------------------------ */
+
+export function useTasteReport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (forceLocal: boolean) => aiApi.tasteReport(forceLocal),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.aiReports });
+    },
+  });
+}
+
+export function useAIReports() {
+  return useQuery({
+    queryKey: queryKeys.aiReports,
+    queryFn: aiApi.reports,
+  });
+}
+
+export function useDeleteAIReport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (reportId: number) => aiApi.removeReport(reportId),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.aiReports });
+    },
+  });
+}
+
+export function useNlSearch() {
+  return useMutation({
+    mutationFn: ({
+      query,
+      page = 1,
+      pageSize = 24,
+    }: {
+      query: string;
+      page?: number;
+      pageSize?: number;
+    }) => aiApi.nlSearch(query, page, pageSize),
+  });
+}
+
+export function useTestAI() {
+  return useMutation({
+    mutationFn: (payload: {
+      api_base?: string;
+      api_key?: string;
+      model?: string;
+      timeout_seconds?: number;
+    } = {}) => aiApi.test(payload),
+  });
+}
+
+export function useVisualIndex() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: mlApi.visualIndex,
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["tasks"] });
     },
   });
 }

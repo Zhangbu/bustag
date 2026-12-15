@@ -1,13 +1,58 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Search, ShieldCheck, ShieldX } from "lucide-react";
+import {
+  BrainCircuit,
+  Loader2,
+  Search,
+  ShieldCheck,
+  ShieldX,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
-import { useCreateRule, useSearchItems } from "../api/hooks";
-import type { TargetType } from "../api/types";
+import { useCreateRule, useNlSearch, useSearchItems } from "../api/hooks";
+import type {
+  NLSearchResponse,
+  ParsedSearchFilters,
+  TargetType,
+} from "../api/types";
 import { ItemCard } from "../components/ItemCard";
 import { useToast } from "../components/Toast";
 import { EmptyState, PageHeader, Pagination, Spinner } from "../components/ui";
 import { errorMessage } from "../lib/utils";
+
+const RATE_STATUS_LABELS: Record<string, string> = {
+  unrated: "未评分",
+  liked: "已喜欢",
+  disliked: "已不喜欢",
+  rated: "已评分",
+  recommended: "系统推荐",
+};
+
+function filterChips(filters: ParsedSearchFilters): Array<{ key: string; label: string }> {
+  const chips: Array<{ key: string; label: string }> = [];
+  if (filters.q) chips.push({ key: "q", label: `关键词：${filters.q}` });
+  if (filters.tag_value) {
+    chips.push({
+      key: "tag",
+      label: `${filters.tag_type ?? "标签"}：${filters.tag_value}`,
+    });
+  }
+  if (filters.date_from) chips.push({ key: "date_from", label: `发行 ≥ ${filters.date_from}` });
+  if (filters.date_to) chips.push({ key: "date_to", label: `发行 ≤ ${filters.date_to}` });
+  if (filters.min_length !== null)
+    chips.push({ key: "min_length", label: `片长 ≥ ${filters.min_length} 分钟` });
+  if (filters.max_length !== null)
+    chips.push({ key: "max_length", label: `片长 ≤ ${filters.max_length} 分钟` });
+  if (filters.min_score !== null)
+    chips.push({ key: "min_score", label: `匹配度 ≥ ${Math.round(filters.min_score * 100)}%` });
+  if (filters.rate_status)
+    chips.push({
+      key: "rate_status",
+      label: `状态：${RATE_STATUS_LABELS[filters.rate_status] ?? filters.rate_status}`,
+    });
+  return chips;
+}
 
 const TAG_TYPES = [
   ["", "全部标签类型"],
@@ -56,6 +101,9 @@ export function SearchPage() {
   const [form, setForm] = useState<SearchForm>(() => formFrom(searchParams));
   const toast = useToast();
   const createRule = useCreateRule();
+  const nlSearch = useNlSearch();
+  const [nlQuery, setNlQuery] = useState("");
+  const [nlResponse, setNlResponse] = useState<NLSearchResponse | null>(null);
 
   useEffect(() => {
     setForm(formFrom(new URLSearchParams(paramsKey)));
@@ -96,6 +144,44 @@ export function SearchPage() {
 
   const update = (key: keyof SearchForm, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
+
+  const submitNl = async (event: FormEvent) => {
+    event.preventDefault();
+    const query = nlQuery.trim();
+    if (!query) {
+      toast("请输入自然语言搜索描述", { tone: "info" });
+      return;
+    }
+    try {
+      const response = await nlSearch.mutateAsync({
+        query,
+        page: 1,
+        pageSize: 24,
+      });
+      setNlResponse(response);
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const changeNlPage = async (next: number) => {
+    if (!nlResponse) return;
+    try {
+      const response = await nlSearch.mutateAsync({
+        query: nlResponse.query,
+        page: next,
+        pageSize: nlResponse.page_size,
+      });
+      setNlResponse(response);
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const clearNl = () => {
+    setNlResponse(null);
+    setNlQuery("");
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -140,6 +226,126 @@ export function SearchPage() {
         }
       />
 
+      <form
+        className="card mb-5 space-y-3 border-indigo-200/70 p-4 dark:border-indigo-500/30"
+        onSubmit={(event) => void submitNl(event)}
+      >
+        <div className="flex items-center gap-2">
+          <span className="rounded-xl bg-indigo-500/10 p-2 text-indigo-600 dark:text-indigo-300">
+            <BrainCircuit size={17} />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              AI 自然语言搜索
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              例如：2024年之后片长120分钟以上的某演员高分推荐（未配置大模型时自动使用本地规则解析）
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            className="input flex-1"
+            placeholder="用自然语言描述你想找的作品…"
+            value={nlQuery}
+            onChange={(event) => setNlQuery(event.target.value)}
+          />
+          <button
+            type="submit"
+            className="btn-primary shrink-0"
+            disabled={nlSearch.isPending}
+          >
+            {nlSearch.isPending ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <Sparkles size={15} />
+            )}
+            AI 搜索
+          </button>
+          {nlResponse && (
+            <button
+              type="button"
+              className="btn-ghost shrink-0"
+              onClick={clearNl}
+            >
+              <X size={15} />
+              清空 AI 条件
+            </button>
+          )}
+        </div>
+
+        {nlResponse && (
+          <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-900/60">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+              <span
+                className={`badge ${
+                  nlResponse.provider === "llm"
+                    ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                    : "bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                }`}
+              >
+                {nlResponse.provider === "llm" ? "LLM 解析" : "本地规则解析"}
+              </span>
+              <span className="truncate">原始查询：{nlResponse.query}</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {filterChips(nlResponse.parsed_filters).length === 0 ? (
+                <span className="badge bg-slate-200/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  未解析出额外筛选条件
+                </span>
+              ) : (
+                filterChips(nlResponse.parsed_filters).map((chip) => (
+                  <span
+                    key={chip.key}
+                    className="badge border border-indigo-300/50 bg-white px-2.5 py-1 text-indigo-700 dark:border-indigo-500/40 dark:bg-slate-900 dark:text-indigo-300"
+                  >
+                    {chip.label}
+                  </span>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </form>
+
+      {nlResponse && (
+        <div className="mb-6">
+          {nlSearch.isPending ? (
+            <Spinner label="AI 正在检索…" />
+          ) : nlResponse.items.length === 0 ? (
+            <EmptyState
+              icon={Search}
+              title="AI 搜索没有匹配的作品"
+              description="尝试放宽条件，或点击「清空 AI 条件」返回普通检索。"
+              action={
+                <button type="button" className="btn-ghost" onClick={clearNl}>
+                  清空 AI 条件
+                </button>
+              }
+            />
+          ) : (
+            <>
+              <div className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+                AI 检索命中 {nlResponse.total} 条结果
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                {nlResponse.items.map((item) => (
+                  <ItemCard key={item.id} item={item} />
+                ))}
+              </div>
+              <Pagination
+                page={nlResponse.page}
+                pages={nlResponse.pages}
+                total={nlResponse.total}
+                onPage={(next) => void changeNlPage(next)}
+              />
+            </>
+          )}
+        </div>
+      )}
+
+      {!nlResponse && (
+        <>
       <form className="card mb-5 space-y-4 p-4" onSubmit={submit}>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="xl:col-span-2">
@@ -285,6 +491,8 @@ export function SearchPage() {
               setSearchParams(updated);
             }}
           />
+        </>
+      )}
         </>
       )}
     </div>

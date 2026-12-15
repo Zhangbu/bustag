@@ -9,7 +9,16 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Item, ItemMagnet, ItemRate, ItemTag, LocalItem, Tag
+from app.models import (
+    CollectionItem,
+    Item,
+    ItemMagnet,
+    ItemNote,
+    ItemRate,
+    ItemTag,
+    LocalItem,
+    Tag,
+)
 from app.schemas.item import (
     ItemDetail,
     ItemMagnetRead,
@@ -40,6 +49,7 @@ def rate_to_read(rate: ItemRate | None) -> RateRead | None:
     return RateRead(
         rate_type=rate.rate_type,
         rate_value=rate.rate_value,
+        strength=int(rate.strength or 1),
         score=rate.score,
         explain=parse_explain(rate.explain_json),
         model_version_id=rate.model_version_id,
@@ -132,6 +142,51 @@ def local_to_info(local: LocalItem | None) -> LocalInfo | None:
     )
 
 
+def parse_custom_tags(raw: str | None) -> list[str]:
+    """Decode the ``custom_tags_json`` column into a list of strings."""
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(parsed, list):
+        return []
+    return [str(value) for value in parsed if isinstance(value, str) and value]
+
+
+async def load_item_notes(
+    session: AsyncSession,
+    item_ids: list[int],
+) -> dict[int, ItemNote]:
+    if not item_ids:
+        return {}
+    notes = (
+        await session.scalars(select(ItemNote).where(ItemNote.item_id.in_(item_ids)))
+    ).all()
+    return {note.item_id: note for note in notes}
+
+
+async def load_item_collection_ids(
+    session: AsyncSession,
+    item_ids: list[int],
+) -> dict[int, list[int]]:
+    """Return the collection ids each item belongs to, in one batch query."""
+    if not item_ids:
+        return {}
+    rows = (
+        await session.execute(
+            select(CollectionItem.item_id, CollectionItem.collection_id)
+            .where(CollectionItem.item_id.in_(item_ids))
+            .order_by(CollectionItem.id.asc())
+        )
+    ).all()
+    mapping: dict[int, list[int]] = defaultdict(list)
+    for item_id, collection_id in rows:
+        mapping[item_id].append(collection_id)
+    return mapping
+
+
 def build_item_read(
     item: Item,
     *,
@@ -164,6 +219,7 @@ def build_item_read(
         score=rate.score if rate else None,
         explain=rate_schema.explain if rate_schema else [],
         whitelisted=whitelisted,
+        strength=int(rate.strength or 1) if rate is not None else 1,
     )
 
 
@@ -175,6 +231,8 @@ def build_item_detail(
     local: LocalItem | None = None,
     whitelisted: bool = False,
     magnets: list[ItemMagnet] | None = None,
+    note: ItemNote | None = None,
+    collection_ids: list[int] | None = None,
 ) -> ItemDetail:
     base = build_item_read(item, tags=tags, rate=rate, local=local, whitelisted=whitelisted)
     meta: dict[str, Any] = {}
@@ -192,6 +250,9 @@ def build_item_detail(
         cover_local_path=item.cover_local_path,
         magnets=[ItemMagnetRead.model_validate(magnet) for magnet in magnets or []],
         sample_images=parse_sample_images(item.sample_images_json),
+        note=note.note if note is not None else "",
+        custom_tags=parse_custom_tags(note.custom_tags_json) if note is not None else [],
+        collection_ids=list(collection_ids or []),
     )
 
 
@@ -203,12 +264,15 @@ def pagination(total: int, page: int, page_size: int) -> dict[str, int]:
 __all__ = [
     "build_item_detail",
     "build_item_read",
+    "load_item_collection_ids",
     "load_item_magnets",
+    "load_item_notes",
     "load_item_rates",
     "load_item_tags",
     "load_local_items",
     "local_to_info",
     "pagination",
+    "parse_custom_tags",
     "parse_explain",
     "parse_sample_images",
     "rate_to_read",

@@ -1,20 +1,31 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
+  Bookmark,
   CalendarDays,
   ChevronRight,
   Clock3,
   ImageOff,
+  Rss,
   ShieldCheck,
+  Star,
   Tag,
   ThumbsUp,
+  UserPlus,
 } from "lucide-react";
 
-import type { ItemRead } from "../api/types";
+import {
+  useAddToCollection,
+  useCollections,
+  useCreateSubscription,
+  useRateItem,
+} from "../api/hooks";
+import type { CollectionRead, ItemRead } from "../api/types";
 import { usePrivacy } from "../hooks/usePrivacyMode";
-import { formatDate, reasonTone, splitReason } from "../lib/utils";
+import { errorMessage, formatDate, reasonTone, splitReason } from "../lib/utils";
 import { ItemDetailDrawer } from "./ItemDetailDrawer";
-import { Modal } from "./ui";
+import { useToast } from "./Toast";
+import { Modal, Spinner } from "./ui";
 
 const TAG_ORDER = ["star", "genre", "maker", "director", "publisher", "series"];
 
@@ -49,13 +60,86 @@ export function ItemCard({
   showReasons?: boolean;
 }) {
   const { privacy } = usePrivacy();
+  const toast = useToast();
+  const rate = useRateItem();
+  const collections = useCollections();
+  const addToCollection = useAddToCollection();
+  const createSubscription = useCreateSubscription();
   const [preview, setPreview] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [collectionOpen, setCollectionOpen] = useState(false);
   const [coverFailed, setCoverFailed] = useState(false);
   const tags = tagEntries(item);
   const scorePercent =
     item.score === null || item.score === undefined ? null : Math.round(item.score * 100);
   const blurClass = privacy ? "privacy-blur" : "";
+  const userRate =
+    item.rate && item.rate.rate_type === 1 ? item.rate : null;
+  const isStrong =
+    (userRate?.rate_value === 1 && (userRate.strength ?? 1) >= 2) ||
+    (item.strength ?? 1) >= 2;
+  const firstStar = item.tags.star?.[0];
+  const series = item.series_prefix ?? undefined;
+
+  const handleStrong = async () => {
+    if (rate.isPending) return;
+    try {
+      await rate.mutateAsync({
+        itemId: item.id,
+        value: 1,
+        strength: isStrong ? 1 : 2,
+      });
+      toast(isStrong ? "已取消神作/强推" : "已标记为神作/强推 ⭐", {
+        tone: "success",
+      });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleAddToCollection = async (collection: CollectionRead) => {
+    if (addToCollection.isPending) return;
+    try {
+      const result = await addToCollection.mutateAsync({
+        collectionId: collection.id,
+        itemId: item.id,
+      });
+      toast(
+        result.added
+          ? `已加入收藏夹「${collection.name}」`
+          : `已在收藏夹「${collection.name}」中`,
+        { tone: result.added ? "success" : "info" },
+      );
+      setCollectionOpen(false);
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleFollow = async (
+    targetType: "star" | "series_prefix",
+    value: string,
+  ) => {
+    if (createSubscription.isPending) return;
+    try {
+      await createSubscription.mutateAsync({
+        target_type: targetType,
+        target_value: value,
+        enabled: true,
+        notify: true,
+      });
+      toast(
+        `已关注${targetType === "star" ? "演员" : "系列"}：${value}`,
+        { tone: "success" },
+      );
+    } catch (error) {
+      const message = errorMessage(error);
+      toast(
+        message.includes("already exists") ? "已在关注列表中" : message,
+        { tone: message.includes("already exists") ? "info" : "error" },
+      );
+    }
+  };
 
   return (
     <article className="card card-hover flex flex-col overflow-hidden">
@@ -99,6 +183,12 @@ export function ItemCard({
             <span className="badge bg-white/90 text-emerald-700 shadow dark:bg-slate-900/90 dark:text-emerald-300">
               <ShieldCheck size={11} />
               白名单
+            </span>
+          )}
+          {isStrong && (
+            <span className="badge bg-amber-400 text-slate-900 shadow">
+              <Star size={11} fill="currentColor" />
+              神作
             </span>
           )}
         </div>
@@ -189,8 +279,101 @@ export function ItemCard({
           </div>
         )}
 
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+              isStrong
+                ? "border-amber-400 bg-amber-400/20 text-amber-700 dark:text-amber-300"
+                : "border-slate-200 text-slate-500 hover:border-amber-400 hover:text-amber-600 dark:border-slate-700 dark:text-slate-400"
+            }`}
+            disabled={rate.isPending}
+            onClick={() => void handleStrong()}
+            title={isStrong ? "取消神作/强推" : "标记为神作/强推 ⭐"}
+          >
+            <Star size={12} fill={isStrong ? "currentColor" : "none"} />
+            {isStrong ? "神作" : "强推"}
+          </button>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:border-indigo-400 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-400"
+            onClick={() => setCollectionOpen(true)}
+            title="加入收藏夹"
+          >
+            <Bookmark size={12} />
+            收藏
+          </button>
+          {firstStar && (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:border-sky-400 hover:text-sky-600 dark:border-slate-700 dark:text-slate-400"
+              disabled={createSubscription.isPending}
+              onClick={() => void handleFollow("star", firstStar)}
+              title={`关注演员 ${firstStar}`}
+            >
+              <UserPlus size={12} />
+              关注演员
+            </button>
+          )}
+          {series && (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:border-violet-400 hover:text-violet-600 dark:border-slate-700 dark:text-slate-400"
+              disabled={createSubscription.isPending}
+              onClick={() => void handleFollow("series_prefix", series)}
+              title={`关注系列 ${series}`}
+            >
+              <Rss size={12} />
+              关注系列
+            </button>
+          )}
+        </div>
+
         {actions && <div className="mt-2">{actions}</div>}
       </div>
+
+      <Modal
+        open={collectionOpen}
+        onClose={() => setCollectionOpen(false)}
+        title={`加入收藏夹 · ${item.fanhao}`}
+      >
+        {collections.isLoading ? (
+          <Spinner label="加载收藏夹…" />
+        ) : collections.isError ? (
+          <p className="text-sm text-rose-500">
+            {errorMessage(collections.error)}
+          </p>
+        ) : (collections.data?.length ?? 0) === 0 ? (
+          <p className="text-sm text-slate-500">暂无收藏夹，请先到收藏夹页面创建。</p>
+        ) : (
+          <div className="space-y-2">
+            {collections.data?.map((collection) => (
+              <button
+                key={collection.id}
+                type="button"
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-left text-sm transition hover:border-indigo-300 hover:bg-indigo-50/60 dark:border-slate-700 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10"
+                disabled={addToCollection.isPending}
+                onClick={() => void handleAddToCollection(collection)}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <Bookmark size={15} className="shrink-0 text-indigo-500" />
+                  <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                    {collection.name}
+                  </span>
+                  {collection.is_system && (
+                    <span className="badge bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                      系统
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0 text-xs text-slate-400">
+                  {collection.item_count} 部
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Modal>
 
       <Modal open={preview} onClose={() => setPreview(false)} title={item.fanhao} wide>
         {coverFailed ? (

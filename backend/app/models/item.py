@@ -164,6 +164,9 @@ class ItemRate(Base):
     rate_type: Mapped[int] = mapped_column(Integer, default=int(RateType.NOT_RATE), index=True, nullable=False)
     rate_value: Mapped[int] = mapped_column(Integer, default=int(RateValue.DISLIKE), index=True, nullable=False)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    strength: Mapped[int] = mapped_column(
+        Integer, default=1, server_default="1", nullable=False
+    )
     explain_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     model_version_id: Mapped[int | None] = mapped_column(
         ForeignKey("model_versions.id", ondelete="SET NULL"), nullable=True

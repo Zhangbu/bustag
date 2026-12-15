@@ -33,6 +33,7 @@ export interface TagRead {
 export interface RateRead {
   rate_type: number;
   rate_value: number;
+  strength: number;
   score: number | null;
   explain: ExplainReason[];
   model_version_id: number | null;
@@ -65,6 +66,7 @@ export interface ItemRead {
   score: number | null;
   explain: ExplainReason[];
   whitelisted: boolean;
+  strength: number;
 }
 
 export interface ItemMagnet {
@@ -86,6 +88,9 @@ export interface ItemDetail extends ItemRead {
   cover_local_path: string | null;
   magnets: ItemMagnet[];
   sample_images: string[];
+  note: string;
+  custom_tags: string[];
+  collection_ids: number[];
 }
 
 export interface SimilarItem extends ItemRead {
@@ -120,6 +125,7 @@ export interface RatingResponse {
   item_id: number;
   rate_type: number;
   rate_value: number;
+  strength: number;
   rated_at: string;
 }
 
@@ -362,3 +368,282 @@ export interface PlaybackResponse {
 }
 
 export type AppSettings = Record<string, string>;
+
+/* ------------------------------------------------------------------ */
+/* Collections, notes, subscriptions (v1.2 Track C)                    */
+/* ------------------------------------------------------------------ */
+
+export interface CollectionRead {
+  id: number;
+  name: string;
+  description: string | null;
+  color: string;
+  icon: string;
+  is_system: boolean;
+  item_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CollectionCreate {
+  name: string;
+  description?: string | null;
+  color?: string;
+  icon?: string;
+}
+
+export interface CollectionUpdate {
+  name?: string;
+  description?: string | null;
+  color?: string;
+  icon?: string;
+}
+
+export interface CollectionItemAddResponse {
+  collection_id: number;
+  item_id: number;
+  added: boolean;
+}
+
+export interface ItemNoteRead {
+  item_id: number;
+  note: string;
+  custom_tags: string[];
+  updated_at: string;
+}
+
+export type SubscriptionTargetType = "star" | "series_prefix" | "maker" | "genre";
+
+export interface SubscriptionRead {
+  id: number;
+  target_type: SubscriptionTargetType;
+  target_value: string;
+  enabled: boolean;
+  notify: boolean;
+  last_checked_at: string | null;
+  created_at: string;
+}
+
+export interface SubscriptionCreate {
+  target_type: SubscriptionTargetType;
+  target_value: string;
+  enabled?: boolean;
+  notify?: boolean;
+}
+
+export interface SubscriptionUpdate {
+  target_type?: SubscriptionTargetType;
+  target_value?: string;
+  enabled?: boolean;
+  notify?: boolean;
+}
+
+export interface SubscriptionFeedItem extends ItemRead {
+  matched_subscriptions: string[];
+}
+
+export interface SubscriptionFeedResponse {
+  items: SubscriptionFeedItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+  unread_count: number;
+}
+
+export interface SubscriptionMarkReadResponse {
+  updated: number;
+  message: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* External platform history (v1.2 Track P)                            */
+/* ------------------------------------------------------------------ */
+
+export type ExternalPlatform = "missav" | "pornhub" | "javbus" | "javdb" | "other";
+export type ExternalActivityType = "watch" | "favorite" | "playlist";
+
+export interface ExternalActivityRead {
+  id: number;
+  platform: string;
+  activity_type: string;
+  external_id: string | null;
+  url: string;
+  title: string;
+  fanhao: string | null;
+  matched_item_id: number | null;
+  matched: boolean;
+  tags: string[];
+  watch_count: number;
+  activity_at: string | null;
+  imported_at: string;
+}
+
+export interface ExternalActivityListResponse {
+  items: ExternalActivityRead[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface ExternalImportResponse {
+  imported: number;
+  updated: number;
+  skipped: number;
+  matched_items: number;
+  missing_fanhaos: string[];
+}
+
+export interface ExternalSyncRequest {
+  platform: ExternalPlatform;
+  url: string;
+  cookie: string;
+  activity_type?: ExternalActivityType;
+}
+
+export interface ExternalSyncResponse extends ExternalImportResponse {
+  platform: string;
+  parsed: number;
+}
+
+export interface PlatformBreakdown {
+  platform: string;
+  total: number;
+  watches: number;
+  favorites: number;
+}
+
+export interface KeywordCount {
+  keyword: string;
+  value: string;
+  count: number;
+}
+
+export interface SeriesPrefixCount {
+  series_prefix: string;
+  value: string;
+  count: number;
+}
+
+export interface RecentPlatform {
+  platform: string;
+  count: number;
+  last_activity_at: string | null;
+  last_active_at: string | null;
+}
+
+export interface ExternalAnalyticsResponse {
+  total_activities: number;
+  total_watches: number;
+  total_favorites: number;
+  matched_count: number;
+  missing_fanhao_count: number;
+  by_platform: PlatformBreakdown[];
+  hourly_distribution: number[];
+  top_keywords: KeywordCount[];
+  top_series: SeriesPrefixCount[];
+  recent_platforms: RecentPlatform[];
+}
+
+export interface ConvertRatingsRequest {
+  dry_run?: boolean;
+  include_favorites?: boolean;
+  include_watches?: boolean;
+  min_watch_count?: number;
+  favorite_strength?: number;
+  overwrite_existing?: boolean;
+}
+
+export interface ConvertRatingCandidate {
+  item_id: number;
+  fanhao: string | null;
+  title: string | null;
+  strength: number;
+  activity_type: string;
+  activity_types: string[];
+  activity_ids: number[];
+  watch_count: number;
+}
+
+export interface ConvertRatingsResponse {
+  dry_run: boolean;
+  candidates: ConvertRatingCandidate[];
+  candidate_count: number;
+  count: number;
+  converted: number;
+  converted_count: number;
+  skipped_existing: number;
+}
+
+export interface CrawlMissingResponse {
+  job_id: number | null;
+  fanhaos: string[];
+  count: number;
+  fanhao_count: number;
+  message: string;
+}
+
+export interface DeleteActivitiesResponse {
+  deleted: number;
+  message: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* AI + visual index (v1.2 Track B)                                    */
+/* ------------------------------------------------------------------ */
+
+export interface AIReportRead {
+  id: number;
+  report_type: string;
+  provider: string;
+  model_name: string | null;
+  title: string;
+  content_markdown: string;
+  context_summary_json: string;
+  context_summary: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AIReportListResponse {
+  items: AIReportRead[];
+  total: number;
+}
+
+export interface ParsedSearchFilters {
+  q: string | null;
+  tag_type: string | null;
+  tag_value: string | null;
+  date_from: string | null;
+  date_to: string | null;
+  min_length: number | null;
+  max_length: number | null;
+  min_score: number | null;
+  rate_status: string | null;
+}
+
+export interface NLSearchResponse {
+  query: string;
+  provider: string;
+  parsed_filters: ParsedSearchFilters;
+  items: ItemRead[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface AITestResponse {
+  ok: boolean;
+  configured: boolean;
+  provider: string;
+  model: string | null;
+  model_name: string | null;
+  api_base: string | null;
+  status_code: number | null;
+  latency_ms: number | null;
+  error: string | null;
+  message: string | null;
+}
+
+export type SimilarityMode = "tags" | "visual" | "hybrid";

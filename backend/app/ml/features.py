@@ -44,6 +44,7 @@ class ItemFeatureRecord:
     release_year: int | None = None
     label: int | None = None
     rated_at: datetime | None = None
+    strength: int = 1
 
     @property
     def tag_text(self) -> str:
@@ -90,6 +91,7 @@ def _record_from_item(
     tags: list[str],
     label: int | None,
     rated_at: datetime | None = None,
+    strength: int = 1,
 ) -> ItemFeatureRecord:
     return ItemFeatureRecord(
         item_id=item.id,
@@ -100,6 +102,7 @@ def _record_from_item(
         release_year=item.release_date.year if item.release_date is not None else None,
         label=label,
         rated_at=rated_at,
+        strength=int(strength or 1),
     )
 
 
@@ -120,7 +123,7 @@ async def _load_joined_records(
     limit: int | None = None,
 ) -> list[ItemFeatureRecord]:
     stmt = (
-        select(Item, ItemRate.rate_value, ItemRate.rated_at)
+        select(Item, ItemRate.rate_value, ItemRate.rated_at, ItemRate.strength)
         .join(ItemRate, ItemRate.item_id == Item.id)
         .where(ItemRate.rate_type == rate_type)
         .order_by(Item.id.asc())
@@ -129,15 +132,16 @@ async def _load_joined_records(
         stmt = stmt.limit(limit)
 
     rows = (await session.execute(stmt)).all()
-    tag_map = await _tags_for(session, [item.id for item, _value, _rated_at in rows])
+    tag_map = await _tags_for(session, [item.id for item, _value, _rated_at, _strength in rows])
     return [
         _record_from_item(
             item,
             tag_map.get(item.id, []),
             int(value),
             rated_at=rated_at,
+            strength=int(strength or 1),
         )
-        for item, value, rated_at in rows
+        for item, value, rated_at, strength in rows
     ]
 
 

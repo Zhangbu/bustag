@@ -2,6 +2,9 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 import { Layout } from "./components/Layout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { CollectionsPage } from "./pages/CollectionsPage";
+import { ExternalPage } from "./pages/ExternalPage";
+import { FollowingPage } from "./pages/FollowingPage";
 import { LocalPage } from "./pages/LocalPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModelPage } from "./pages/ModelPage";
@@ -30,6 +33,9 @@ export default function App() {
         <Route path="search" element={<SearchPage />} />
         <Route path="model" element={<ModelPage />} />
         <Route path="stats" element={<StatsPage />} />
+        <Route path="collections" element={<CollectionsPage />} />
+        <Route path="following" element={<FollowingPage />} />
+        <Route path="external" element={<ExternalPage />} />
         <Route path="local" element={<LocalPage />} />
         <Route path="rules" element={<RulesPage />} />
         <Route path="settings" element={<SettingsPage />} />

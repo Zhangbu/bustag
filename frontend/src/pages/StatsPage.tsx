@@ -3,13 +3,17 @@ import { Link } from "react-router-dom";
 import {
   BarChart3,
   CalendarPlus,
+  FileText,
   Heart,
   HeartOff,
   Layers,
+  Loader2,
   RefreshCw,
+  Sparkles,
   Star,
   Tags,
   ThumbsUp,
+  Trash2,
   TrendingUp,
 } from "lucide-react";
 import {
@@ -25,8 +29,16 @@ import {
   YAxis,
 } from "recharts";
 
-import { useOverview, usePreferences } from "../api/hooks";
-import type { TagCount } from "../api/types";
+import {
+  useAIReports,
+  useDeleteAIReport,
+  useOverview,
+  usePreferences,
+  useTasteReport,
+} from "../api/hooks";
+import type { AIReportRead, TagCount } from "../api/types";
+import { MarkdownReport } from "../components/MarkdownReport";
+import { useToast } from "../components/Toast";
 import {
   EmptyState,
   PageHeader,
@@ -34,7 +46,7 @@ import {
   Spinner,
   StatCard,
 } from "../components/ui";
-import { errorMessage } from "../lib/utils";
+import { errorMessage, formatDateTime } from "../lib/utils";
 
 const TOOLTIP_STYLE = {
   backgroundColor: "#0f172a",
@@ -84,7 +96,48 @@ function TopBarChart({
 export function StatsPage() {
   const overview = useOverview();
   const preferences = usePreferences();
+  const reports = useAIReports();
+  const tasteReport = useTasteReport();
+  const deleteReport = useDeleteAIReport();
+  const toast = useToast();
   const [group, setGroup] = useState<"liked" | "disliked">("liked");
+  const [selectedReportId, setSelectedReportId] = useState<number | null>(null);
+  const [latestReport, setLatestReport] = useState<AIReportRead | null>(null);
+  const [forceLocal, setForceLocal] = useState(false);
+
+  const reportList = reports.data?.items ?? [];
+  const activeReport =
+    reportList.find((report) => report.id === selectedReportId) ??
+    (latestReport && latestReport.id === selectedReportId ? latestReport : null) ??
+    reportList[0] ??
+    latestReport;
+
+  const handleGenerateReport = async () => {
+    try {
+      const report = await tasteReport.mutateAsync(forceLocal);
+      setLatestReport(report);
+      setSelectedReportId(report.id);
+      toast(
+        report.provider === "llm"
+          ? "AI 口味报告已生成"
+          : "已生成本地结构化口味报告（未配置大模型或调用失败）",
+        { tone: "success" },
+      );
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleDeleteReport = async (report: AIReportRead) => {
+    try {
+      await deleteReport.mutateAsync(report.id);
+      if (selectedReportId === report.id) setSelectedReportId(null);
+      if (latestReport?.id === report.id) setLatestReport(null);
+      toast("报告已删除", { tone: "info" });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
 
   const refresh = () => {
     void overview.refetch();
@@ -186,6 +239,129 @@ export function StatsPage() {
               accent="text-violet-500"
             />
           </div>
+
+          <SectionCard
+            title="AI 跨平台口味报告"
+            description="聚合站内打标（含神作强度）、收藏夹、关注订阅与外部平台观看/收藏历史；未配置大模型时自动降级为本地结构化报告。"
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5 accent-indigo-500"
+                    checked={forceLocal}
+                    onChange={(event) => setForceLocal(event.target.checked)}
+                  />
+                  仅本地统计
+                </label>
+                <button
+                  type="button"
+                  className="btn-primary py-1.5 text-xs"
+                  disabled={tasteReport.isPending}
+                  onClick={() => void handleGenerateReport()}
+                >
+                  {tasteReport.isPending ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Sparkles size={14} />
+                  )}
+                  一键生成 AI 口味报告
+                </button>
+              </div>
+            }
+          >
+            {tasteReport.isError && (
+              <p className="mb-3 rounded-xl border border-rose-300/60 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                {errorMessage(tasteReport.error)}
+              </p>
+            )}
+            {reports.isLoading && reportList.length === 0 ? (
+              <Spinner label="加载历史报告…" />
+            ) : reportList.length === 0 && !activeReport ? (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500 dark:border-slate-700">
+                <FileText size={22} className="text-slate-400" />
+                还没有口味报告，点击右上角按钮生成第一份报告。
+              </div>
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-[230px_1fr]">
+                <aside className="space-y-1.5">
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    历史报告
+                  </p>
+                  {reportList.map((report) => (
+                    <div
+                      key={report.id}
+                      className={`flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs transition ${
+                        activeReport?.id === report.id
+                          ? "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300"
+                          : "border-slate-200 text-slate-600 hover:border-indigo-200 dark:border-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 text-left"
+                        onClick={() => setSelectedReportId(report.id)}
+                      >
+                        <span className="block truncate font-medium">
+                          {report.title}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[10px] text-slate-400">
+                          {report.provider === "llm" ? report.model_name ?? "LLM" : "本地统计"} ·{" "}
+                          {formatDateTime(report.created_at)}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-lg p-1 text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-500"
+                        title="删除报告"
+                        disabled={deleteReport.isPending}
+                        onClick={() => void handleDeleteReport(report)}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </aside>
+
+                <div className="min-w-0 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+                  {activeReport ? (
+                    <>
+                      <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+                        <span
+                          className={`badge ${
+                            activeReport.provider === "llm"
+                              ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                              : "bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                          }`}
+                        >
+                          {activeReport.provider === "llm"
+                            ? `AI · ${activeReport.model_name ?? "LLM"}`
+                            : "本地统计降级"}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          生成于 {formatDateTime(activeReport.created_at)}
+                        </span>
+                        <button
+                          type="button"
+                          className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-rose-500 hover:text-rose-600"
+                          disabled={deleteReport.isPending}
+                          onClick={() => void handleDeleteReport(activeReport)}
+                        >
+                          <Trash2 size={12} />
+                          删除当前报告
+                        </button>
+                      </div>
+                      <MarkdownReport markdown={activeReport.content_markdown} />
+                    </>
+                  ) : (
+                    <p className="py-8 text-center text-sm text-slate-500">
+                      请选择左侧历史报告查看。
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </SectionCard>
 
           <SectionCard
             title="近 30 天趋势"

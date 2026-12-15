@@ -6,6 +6,8 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import func, select
+
 from app.core.database import AsyncSessionLocal
 from app.core.logging import get_logger
 from app.crawler.engine import AsyncCrawlerEngine
@@ -13,6 +15,8 @@ from app.legacy_migration import migrate_legacy_db
 from app.ml.features import load_training_samples
 from app.ml.predictor import load_active_model_version, recommend_items
 from app.ml.trainer import register_model, run_training
+from app.ml.vision import index_visual_embeddings
+from app.models import Item
 from app.services.local import import_scanned_files, scan_directory
 from app.services.notifications import (
     build_recommendation_highlights,
@@ -25,6 +29,10 @@ from app.services.settings import (
     load_app_settings,
     parse_mirror_urls,
 )
+from app.services.subscriptions import (
+    load_matching_subscriptions,
+    subscription_label,
+)
 from app.tasks.manager import TaskContext, TaskManager
 
 logger = get_logger("tasks.handlers")
@@ -34,6 +42,7 @@ async def crawl_task_handler(context: TaskContext, payload: dict[str, Any]) -> d
     """Run a paged or fanhao-targeted crawl."""
     async with AsyncSessionLocal() as session:
         settings = await load_app_settings(session)
+        max_item_id_before = int(await session.scalar(select(func.max(Item.id))) or 0)
 
     root_url = (payload.get("root_url") or settings.get("crawl.root_url") or "").strip()
     if not root_url:
@@ -132,7 +141,95 @@ async def crawl_task_handler(context: TaskContext, payload: dict[str, Any]) -> d
         except Exception:  # pragma: no cover - notifications must not fail crawl
             logger.warning("Post-crawl notification failed", exc_info=True)
 
+    subscription_notification = await _notify_subscription_matches(
+        settings, result, max_item_id_before
+    )
+    if subscription_notification is not None:
+        result["subscription_notification"] = subscription_notification
+
     return result
+
+
+async def _notify_subscription_matches(
+    settings: dict[str, str],
+    result: dict[str, Any],
+    max_item_id_before: int,
+) -> list[dict[str, Any]] | None:
+    """Send a subscription alert when fresh items match tracked targets."""
+    if not as_bool(settings.get("notify.enabled"), False):
+        return None
+    if as_int(result.get("items_created"), 0) <= 0:
+        return None
+
+    try:
+        created_ids: set[int] = set()
+        for raw in result.get("created_item_ids") or []:
+            try:
+                created_ids.add(int(raw))
+            except (TypeError, ValueError):
+                continue
+
+        async with AsyncSessionLocal() as session:
+            ids_after = set(
+                (
+                    await session.scalars(
+                        select(Item.id).where(Item.id > max_item_id_before)
+                    )
+                ).all()
+            )
+            candidate_ids = sorted(created_ids | ids_after)
+            if not candidate_ids:
+                return None
+            matches = await load_matching_subscriptions(
+                session, candidate_ids, notify_only=True
+            )
+            if not matches:
+                return None
+            items = {
+                item.id: item
+                for item in (
+                    await session.scalars(
+                        select(Item).where(Item.id.in_(list(matches)))
+                    )
+                ).all()
+            }
+
+            highlights: list[dict[str, Any]] = []
+            for item_id in sorted(matches, reverse=True):
+                item = items.get(item_id)
+                if item is None:
+                    continue
+                labels = [
+                    subscription_label(subscription)
+                    for subscription in matches[item_id]
+                ]
+                highlights.append(
+                    {
+                        "item_id": item.id,
+                        "fanhao": item.fanhao,
+                        "title": item.title,
+                        "matched_subscriptions": labels,
+                    }
+                )
+            if not highlights:
+                return None
+
+        lines = [f"本次新入库 {len(highlights)} 部作品命中关注订阅："]
+        for highlight in highlights[:10]:
+            labels = "、".join(highlight["matched_subscriptions"])
+            lines.append(
+                f"· {highlight['fanhao']} {highlight['title']}（命中：{labels}）"
+            )
+        title = f"Bustag 订阅新片提醒：{len(highlights)} 部新片"
+        return await send_notification(
+            settings,
+            title,
+            "\n".join(lines),
+            payload={"kind": "subscription_feed", "matches": highlights},
+        )
+    except Exception:  # pragma: no cover - subscription alerts must not fail crawl
+        logger.warning("Post-crawl subscription notification failed", exc_info=True)
+        return None
 
 
 async def local_scan_task_handler(context: TaskContext, payload: dict[str, Any]) -> dict[str, Any]:
@@ -238,13 +335,32 @@ async def recommend_task_handler(
         )
 
 
+async def visual_index_task_handler(
+    context: TaskContext, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Extract local cover visual embeddings for cached covers."""
+    from app.core.config import get_settings
+
+    cache_dir = payload.get("cover_cache_dir")
+    if not cache_dir:
+        cache_dir = get_settings().data_dir / "cache" / "covers"
+
+    async with AsyncSessionLocal() as session:
+        return await index_visual_embeddings(
+            session,
+            Path(str(cache_dir)),
+            progress=context,
+        )
+
+
 def register_task_handlers(manager: TaskManager) -> None:
-    """Register the Phase 2/3 job handlers."""
+    """Register the background job handlers."""
     manager.register_handler("crawl", crawl_task_handler)
     manager.register_handler("local_scan", local_scan_task_handler)
     manager.register_handler("import_db", import_db_task_handler)
     manager.register_handler("train", train_task_handler)
     manager.register_handler("recommend", recommend_task_handler)
+    manager.register_handler("visual_index", visual_index_task_handler)
 
 
 __all__ = [
@@ -252,4 +368,5 @@ __all__ = [
     "import_db_task_handler",
     "local_scan_task_handler",
     "register_task_handlers",
+    "visual_index_task_handler",
 ]

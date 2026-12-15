@@ -39,6 +39,54 @@ async def test_rate_item_upserts_and_undo(auth_client: AsyncClient, app_session)
     assert missing.status_code == 404
 
 
+async def test_rating_strength_is_persisted_and_returned(
+    auth_client: AsyncClient, app_session
+) -> None:
+    item = await create_item(app_session, "STR-001")
+    other = await create_item(app_session, "STR-002")
+    await app_session.commit()
+
+    strong = await auth_client.post(
+        f"/api/v1/ratings/{item.id}", json={"rate_value": 1, "strength": 2}
+    )
+    assert strong.status_code == 200, strong.text
+    assert strong.json()["strength"] == 2
+
+    detail = await auth_client.get(f"/api/v1/items/{item.id}")
+    assert detail.status_code == 200
+    assert detail.json()["strength"] == 2
+    assert detail.json()["rate"]["strength"] == 2
+
+    reset = await auth_client.post(
+        f"/api/v1/ratings/{item.id}", json={"rate_value": 0}
+    )
+    assert reset.status_code == 200
+    assert reset.json()["strength"] == 1
+
+    too_strong = await auth_client.post(
+        f"/api/v1/ratings/{item.id}", json={"rate_value": 1, "strength": 3}
+    )
+    assert too_strong.status_code == 422
+    too_weak = await auth_client.post(
+        f"/api/v1/ratings/{item.id}", json={"rate_value": 1, "strength": 0}
+    )
+    assert too_weak.status_code == 422
+
+    batch = await auth_client.post(
+        "/api/v1/ratings/batch",
+        json={"item_ids": [item.id, other.id], "rate_value": 1, "strength": 2},
+    )
+    assert batch.status_code == 200, batch.text
+
+    async with app_session.begin():
+        rates = (
+            await app_session.scalars(
+                select(ItemRate).where(ItemRate.item_id.in_([item.id, other.id]))
+            )
+        ).all()
+    assert {rate.strength for rate in rates} == {2}
+
+
 async def test_correct_recommendation_can_accept_or_reverse(
     auth_client: AsyncClient, app_session
 ) -> None:

@@ -1,25 +1,53 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Bookmark,
   CalendarDays,
   ChevronRight,
   Clock3,
   Copy,
   Film,
   Images,
+  Loader2,
   Magnet,
+  Rss,
+  Save,
   ShieldCheck,
   Sparkles,
+  Star,
   Tag,
+  ThumbsDown,
+  ThumbsUp,
+  UserPlus,
   X,
 } from "lucide-react";
 
-import { useItemDetail, useSimilarItems } from "../api/hooks";
-import type { ExplainReason, SimilarItem } from "../api/types";
+import {
+  useAddToCollection,
+  useCollections,
+  useCreateSubscription,
+  useItemDetail,
+  useRateItem,
+  useRemoveFromCollection,
+  useSaveItemNote,
+  useSimilarItems,
+} from "../api/hooks";
+import type {
+  CollectionRead,
+  ExplainReason,
+  SimilarItem,
+  SimilarityMode,
+} from "../api/types";
 import { usePrivacy } from "../hooks/usePrivacyMode";
 import { errorMessage, formatDate, formatDateTime, formatPercent, splitReason } from "../lib/utils";
 import { useToast } from "./Toast";
 import { Modal, Spinner } from "./ui";
+
+const SIMILAR_MODES: Array<{ value: SimilarityMode; label: string }> = [
+  { value: "tags", label: "标签" },
+  { value: "visual", label: "画风" },
+  { value: "hybrid", label: "混合" },
+];
 
 function metaValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
@@ -50,12 +78,21 @@ export function ItemDetailDrawer({
   const [currentId, setCurrentId] = useState<number | null>(itemId);
   const [history, setHistory] = useState<number[]>([]);
   const [lightbox, setLightbox] = useState<string | null>(null);
+  const [similarMode, setSimilarMode] = useState<SimilarityMode>("tags");
+  const [noteText, setNoteText] = useState("");
+  const [customTagsText, setCustomTagsText] = useState("");
   const panelRef = useRef<HTMLDivElement>(null);
   const { privacy } = usePrivacy();
   const toast = useToast();
+  const rate = useRateItem();
+  const saveNote = useSaveItemNote();
+  const collections = useCollections(open);
+  const addToCollection = useAddToCollection();
+  const removeFromCollection = useRemoveFromCollection();
+  const createSubscription = useCreateSubscription();
 
   const detail = useItemDetail(currentId, open);
-  const similar = useSimilarItems(currentId, open);
+  const similar = useSimilarItems(currentId, similarMode, open);
   const item = detail.data;
   const blurClass = privacy ? "privacy-blur" : "";
 
@@ -64,7 +101,14 @@ export function ItemDetailDrawer({
     setCurrentId(itemId);
     setHistory([]);
     setLightbox(null);
+    setSimilarMode("tags");
   }, [open, itemId]);
+
+  useEffect(() => {
+    if (!item) return;
+    setNoteText(item.note ?? "");
+    setCustomTagsText((item.custom_tags ?? []).join(", "));
+  }, [item?.id, item?.note, item?.custom_tags]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -119,6 +163,105 @@ export function ItemDetailDrawer({
 
   const scorePercent =
     item?.score === null || item?.score === undefined ? null : Math.round(item.score * 100);
+  const userRate = item?.rate && item.rate.rate_type === 1 ? item.rate : null;
+  const isStrong =
+    (userRate?.rate_value === 1 && (userRate.strength ?? 1) >= 2) ||
+    (item?.strength ?? 1) >= 2;
+  const firstStar = item?.tags.star?.[0];
+  const series = item?.series_prefix ?? undefined;
+
+  const handleRate = async (value: 0 | 1) => {
+    if (!item || rate.isPending) return;
+    try {
+      await rate.mutateAsync({ itemId: item.id, value, strength: 1 });
+      toast(value === 1 ? "已标记为喜欢" : "已标记为不喜欢", { tone: "success" });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleStrong = async () => {
+    if (!item || rate.isPending) return;
+    try {
+      await rate.mutateAsync({
+        itemId: item.id,
+        value: 1,
+        strength: isStrong ? 1 : 2,
+      });
+      toast(isStrong ? "已取消神作/强推" : "已标记为神作/强推 ⭐", {
+        tone: "success",
+      });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleSaveNote = async () => {
+    if (!item || saveNote.isPending) return;
+    const customTags = customTagsText
+      .split(/[,，\n]/)
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+    try {
+      await saveNote.mutateAsync({
+        itemId: item.id,
+        note: noteText,
+        customTags,
+      });
+      toast("私有备注已保存", { tone: "success" });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const toggleCollection = async (collection: CollectionRead) => {
+    if (!item) return;
+    const inCollection = (item.collection_ids ?? []).includes(collection.id);
+    if (inCollection && removeFromCollection.isPending) return;
+    if (!inCollection && addToCollection.isPending) return;
+    try {
+      if (inCollection) {
+        await removeFromCollection.mutateAsync({
+          collectionId: collection.id,
+          itemId: item.id,
+        });
+        toast(`已从「${collection.name}」移出`, { tone: "info" });
+      } else {
+        await addToCollection.mutateAsync({
+          collectionId: collection.id,
+          itemId: item.id,
+        });
+        toast(`已加入「${collection.name}」`, { tone: "success" });
+      }
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleFollow = async (
+    targetType: "star" | "series_prefix",
+    value: string,
+  ) => {
+    if (createSubscription.isPending) return;
+    try {
+      await createSubscription.mutateAsync({
+        target_type: targetType,
+        target_value: value,
+        enabled: true,
+        notify: true,
+      });
+      toast(
+        `已关注${targetType === "star" ? "演员" : "系列"}：${value}`,
+        { tone: "success" },
+      );
+    } catch (error) {
+      const message = errorMessage(error);
+      toast(
+        message.includes("already exists") ? "已在关注列表中" : message,
+        { tone: message.includes("already exists") ? "info" : "error" },
+      );
+    }
+  };
 
   return (
     <>
@@ -257,6 +400,145 @@ export function ItemDetailDrawer({
                   </div>
                 </section>
               )}
+
+              <section className="space-y-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    className={`btn-secondary py-1.5 text-xs ${
+                      userRate?.rate_value === 1 ? "ring-2 ring-emerald-400/60" : ""
+                    }`}
+                    disabled={rate.isPending}
+                    onClick={() => void handleRate(1)}
+                  >
+                    <ThumbsUp size={13} />
+                    喜欢
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-danger py-1.5 text-xs"
+                    disabled={rate.isPending}
+                    onClick={() => void handleRate(0)}
+                  >
+                    <ThumbsDown size={13} />
+                    不喜欢
+                  </button>
+                  <button
+                    type="button"
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                      isStrong
+                        ? "border-amber-400 bg-amber-400/20 text-amber-700 dark:text-amber-300"
+                        : "border-slate-200 text-slate-600 hover:border-amber-400 hover:text-amber-600 dark:border-slate-700 dark:text-slate-300"
+                    }`}
+                    disabled={rate.isPending}
+                    onClick={() => void handleStrong()}
+                  >
+                    <Star size={13} fill={isStrong ? "currentColor" : "none"} />
+                    {isStrong ? "已标记神作/强推" : "神作 / 强推 ⭐"}
+                  </button>
+                  {firstStar && (
+                    <button
+                      type="button"
+                      className="btn-ghost py-1.5 text-xs"
+                      disabled={createSubscription.isPending}
+                      onClick={() => void handleFollow("star", firstStar)}
+                    >
+                      <UserPlus size={13} />
+                      关注 {firstStar}
+                    </button>
+                  )}
+                  {series && (
+                    <button
+                      type="button"
+                      className="btn-ghost py-1.5 text-xs"
+                      disabled={createSubscription.isPending}
+                      onClick={() => void handleFollow("series_prefix", series)}
+                    >
+                      <Rss size={13} />
+                      关注 {series}
+                    </button>
+                  )}
+                </div>
+
+                <div>
+                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <Bookmark size={12} />
+                    收藏夹
+                  </p>
+                  {collections.isLoading ? (
+                    <p className="text-[11px] text-slate-400">加载收藏夹…</p>
+                  ) : (collections.data?.length ?? 0) === 0 ? (
+                    <p className="text-[11px] text-slate-400">暂无收藏夹</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {collections.data?.map((collection) => {
+                        const active = (item.collection_ids ?? []).includes(
+                          collection.id,
+                        );
+                        return (
+                          <button
+                            key={collection.id}
+                            type="button"
+                            className={`badge border px-2.5 py-1 transition ${
+                              active
+                                ? "border-indigo-400 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                                : "border-slate-200 text-slate-500 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-400"
+                            }`}
+                            onClick={() => void toggleCollection(collection)}
+                          >
+                            <Bookmark size={11} />
+                            {collection.name}
+                            {active ? " ✓" : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              <section className="space-y-2 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  私有备注与私有标签
+                </h3>
+                <textarea
+                  className="input min-h-[72px] text-xs"
+                  placeholder="记录只保存在本地的私人备注…"
+                  value={noteText}
+                  onChange={(event) => setNoteText(event.target.value)}
+                />
+                <input
+                  className="input text-xs"
+                  placeholder="私有标签，用逗号分隔，例如：收藏神作, 画质好"
+                  value={customTagsText}
+                  onChange={(event) => setCustomTagsText(event.target.value)}
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1">
+                    {(item.custom_tags ?? []).map((tag) => (
+                      <span
+                        key={tag}
+                        className="badge bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-primary shrink-0 py-1.5 text-xs"
+                    disabled={saveNote.isPending}
+                    onClick={() => void handleSaveNote()}
+                  >
+                    {saveNote.isPending ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <Save size={13} />
+                    )}
+                    保存备注
+                  </button>
+                </div>
+              </section>
 
               {item.explain.length > 0 && (
                 <section>
@@ -406,10 +688,28 @@ export function ItemDetailDrawer({
               )}
 
               <section>
-                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  <Sparkles size={13} />
-                  相似作品
-                </h3>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    <Sparkles size={13} />
+                    相似作品
+                  </h3>
+                  <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+                    {SIMILAR_MODES.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                          similarMode === option.value
+                            ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
+                            : "text-slate-500 dark:text-slate-400"
+                        }`}
+                        onClick={() => setSimilarMode(option.value)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 {similar.isLoading ? (
                   <p className="text-xs text-slate-400">正在计算相似度…</p>
                 ) : similar.isError ? (

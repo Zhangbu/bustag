@@ -146,6 +146,9 @@ def decode_access_token(token: str) -> dict[str, Any]:
             _load_or_create_secret_key(),
             algorithms=[settings.jwt_algorithm],
             options={"require": ["exp", "sub"]},
+            # Tolerate small wall-clock skew (e.g. WSL/NTP adjustments) so a
+            # freshly issued token is not rejected as "not yet valid".
+            leeway=timedelta(seconds=30),
         )
     except jwt.ExpiredSignatureError as exc:
         raise TokenError("Token has expired") from exc

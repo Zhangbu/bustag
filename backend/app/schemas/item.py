@@ -18,6 +18,7 @@ class TagRead(BaseModel):
 class RateRead(BaseModel):
     rate_type: int
     rate_value: int
+    strength: int = 1
     score: float | None = None
     explain: list[dict[str, Any]] = Field(default_factory=list)
     model_version_id: int | None = None
@@ -50,6 +51,7 @@ class ItemRead(BaseModel):
     score: float | None = None
     explain: list[dict[str, Any]] = Field(default_factory=list)
     whitelisted: bool = False
+    strength: int = 1
 
 
 class ItemMagnetRead(BaseModel):
@@ -73,6 +75,9 @@ class ItemDetail(ItemRead):
     cover_local_path: str | None = None
     magnets: list[ItemMagnetRead] = Field(default_factory=list)
     sample_images: list[str] = Field(default_factory=list)
+    note: str = ""
+    custom_tags: list[str] = Field(default_factory=list)
+    collection_ids: list[int] = Field(default_factory=list)
 
 
 class SimilarItemRead(ItemRead):
@@ -105,6 +110,7 @@ class TagListResponse(BaseModel):
 
 class RatingRequest(BaseModel):
     rate_value: Literal[0, 1]
+    strength: int = Field(default=1, ge=1, le=2)
 
 
 class CorrectionRequest(BaseModel):
@@ -114,6 +120,7 @@ class CorrectionRequest(BaseModel):
 class BatchRatingRequest(BaseModel):
     item_ids: list[int] = Field(min_length=1, max_length=500)
     rate_value: Literal[0, 1]
+    strength: int = Field(default=1, ge=1, le=2)
 
 
 class BatchRatingResponse(BaseModel):
@@ -125,6 +132,7 @@ class RatingResponse(BaseModel):
     item_id: int
     rate_type: int
     rate_value: int
+    strength: int = 1
     rated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

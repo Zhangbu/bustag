@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  Bot,
   BrainCircuit,
   CheckCircle2,
   Database,
   Download,
   Gauge,
+  Image as ImageIcon,
   KeyRound,
   Loader2,
   RefreshCw,
@@ -20,11 +22,14 @@ import {
   useChangePassword,
   useSaveSettings,
   useSettings,
+  useTestAI,
   useTestMirrors,
   useTestNotification,
   useTestProxy,
+  useVisualIndex,
 } from "../api/hooks";
 import type {
+  AITestResponse,
   MirrorTestResponse,
   NotificationTestResponse,
   ProxyTestResponse,
@@ -66,6 +71,10 @@ interface SettingsForm {
   notifyTelegramChatId: string;
   notifyBarkUrl: string;
   notifyWecomUrl: string;
+  aiApiBase: string;
+  aiApiKey: string;
+  aiModel: string;
+  aiTimeoutSeconds: string;
 }
 
 const EMPTY_FORM: SettingsForm = {
@@ -96,6 +105,10 @@ const EMPTY_FORM: SettingsForm = {
   notifyTelegramChatId: "",
   notifyBarkUrl: "",
   notifyWecomUrl: "",
+  aiApiBase: "",
+  aiApiKey: "",
+  aiModel: "",
+  aiTimeoutSeconds: "45",
 };
 
 function toNumber(value: string): number {
@@ -109,6 +122,8 @@ export function SettingsPage() {
   const testProxy = useTestProxy();
   const testMirrors = useTestMirrors();
   const testNotification = useTestNotification();
+  const testAI = useTestAI();
+  const visualIndex = useVisualIndex();
   const changePassword = useChangePassword();
   const toast = useToast();
 
@@ -116,6 +131,8 @@ export function SettingsPage() {
   const [testResult, setTestResult] = useState<ProxyTestResponse | null>(null);
   const [mirrorResult, setMirrorResult] = useState<MirrorTestResponse | null>(null);
   const [notifyResult, setNotifyResult] = useState<NotificationTestResponse | null>(null);
+  const [aiResult, setAiResult] = useState<AITestResponse | null>(null);
+  const [visualJobId, setVisualJobId] = useState<number | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -152,6 +169,10 @@ export function SettingsPage() {
       notifyTelegramChatId: data["notify.telegram_chat_id"] ?? "",
       notifyBarkUrl: data["notify.bark_url"] ?? "",
       notifyWecomUrl: data["notify.wecom_url"] ?? "",
+      aiApiBase: data["ai.api_base"] ?? "",
+      aiApiKey: data["ai.api_key"] ?? "",
+      aiModel: data["ai.model"] ?? "",
+      aiTimeoutSeconds: data["ai.timeout_seconds"] ?? "45",
     });
   }, [settingsQuery.data]);
 
@@ -184,6 +205,9 @@ export function SettingsPage() {
     const halfLife = toNumber(form.timeDecayHalfLifeDays);
     if (!Number.isFinite(halfLife) || halfLife <= 0)
       return "时间衰减半衰期需大于 0 天";
+    const aiTimeout = toNumber(form.aiTimeoutSeconds);
+    if (!Number.isFinite(aiTimeout) || aiTimeout <= 0 || aiTimeout > 300)
+      return "AI 请求超时需在 0–300 秒之间";
     return null;
   };
 
@@ -215,6 +239,10 @@ export function SettingsPage() {
     "notify.telegram_chat_id": form.notifyTelegramChatId.trim(),
     "notify.bark_url": form.notifyBarkUrl.trim(),
     "notify.wecom_url": form.notifyWecomUrl.trim(),
+    "ai.api_base": form.aiApiBase.trim(),
+    "ai.api_key": form.aiApiKey.trim(),
+    "ai.model": form.aiModel.trim(),
+    "ai.timeout_seconds": form.aiTimeoutSeconds.trim(),
   });
 
   const handleSave = async (event: FormEvent) => {
@@ -292,6 +320,41 @@ export function SettingsPage() {
           tone: result.ok ? "success" : "error",
         });
       }
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleTestAI = async () => {
+    const problem = validate();
+    if (problem) {
+      toast(problem, { tone: "error" });
+      return;
+    }
+    try {
+      await save.mutateAsync(payload());
+      const result = await testAI.mutateAsync({});
+      setAiResult(result);
+      toast(
+        result.ok
+          ? "配置已保存，AI 接口连接正常"
+          : result.configured
+            ? "配置已保存，但 AI 接口连接失败，请查看详情"
+            : "配置已保存，但尚未填写 Base URL 与 Model",
+        { tone: result.ok ? "success" : "error" },
+      );
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleVisualIndex = async () => {
+    try {
+      const result = await visualIndex.mutateAsync();
+      setVisualJobId(result.job_id);
+      toast(`视觉特征索引任务已提交（#${result.job_id}），可在任务中心查看进度`, {
+        tone: "success",
+      });
     } catch (error) {
       toast(errorMessage(error), { tone: "error" });
     }
@@ -691,6 +754,126 @@ export function SettingsPage() {
               </div>
             </SectionCard>
           </div>
+
+          <SectionCard
+            title="AI 大模型与视觉特征"
+            description="配置任意 OpenAI-compatible 接口用于 AI 口味报告与自然语言检索；未配置时自动使用本地降级。同时支持本地封面视觉向量索引。"
+          >
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div>
+                <label className="label">AI API Base URL</label>
+                <input
+                  className="input font-mono text-xs"
+                  value={form.aiApiBase}
+                  onChange={(event) => update("aiApiBase", event.target.value)}
+                  placeholder="https://api.openai.com/v1 或 http://localhost:11434/v1"
+                />
+              </div>
+              <div>
+                <label className="label">模型名称</label>
+                <input
+                  className="input font-mono text-xs"
+                  value={form.aiModel}
+                  onChange={(event) => update("aiModel", event.target.value)}
+                  placeholder="gpt-4o-mini / deepseek-chat / qwen2.5"
+                />
+              </div>
+              <div>
+                <label className="label">API Key（敏感项，接口以 *** 遮罩）</label>
+                <div className="flex gap-2">
+                  <input
+                    className="input font-mono text-xs"
+                    type="password"
+                    autoComplete="off"
+                    value={form.aiApiKey}
+                    onChange={(event) => update("aiApiKey", event.target.value)}
+                    placeholder="sk-...（本地 Ollama 可留空）"
+                  />
+                  <button
+                    type="button"
+                    className="btn-secondary shrink-0"
+                    disabled={testAI.isPending}
+                    onClick={() => void handleTestAI()}
+                  >
+                    {testAI.isPending ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <Bot size={15} />
+                    )}
+                    保存并测试
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="label">请求超时（秒）</label>
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={300}
+                  value={form.aiTimeoutSeconds}
+                  onChange={(event) =>
+                    update("aiTimeoutSeconds", event.target.value)
+                  }
+                />
+              </div>
+            </div>
+
+            {aiResult && (
+              <div
+                className={`mt-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2.5 text-xs ${
+                  aiResult.ok
+                    ? "border-emerald-300/60 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+                    : "border-rose-300/60 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+                }`}
+              >
+                {aiResult.ok ? <CheckCircle2 size={15} /> : <XCircle size={15} />}
+                <span className="font-semibold">
+                  {aiResult.ok ? "AI 接口连接成功" : "AI 接口未就绪"}
+                </span>
+                {aiResult.status_code != null && (
+                  <span>HTTP {aiResult.status_code}</span>
+                )}
+                {aiResult.latency_ms != null && (
+                  <span>{Math.round(aiResult.latency_ms)} ms</span>
+                )}
+                {(aiResult.model || aiResult.model_name) && (
+                  <span className="font-mono">
+                    模型 {aiResult.model_name ?? aiResult.model}
+                  </span>
+                )}
+                {aiResult.error && (
+                  <span className="w-full truncate opacity-80">
+                    {aiResult.error}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={visualIndex.isPending}
+                onClick={() => void handleVisualIndex()}
+              >
+                {visualIndex.isPending ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <ImageIcon size={15} />
+                )}
+                构建封面视觉索引
+              </button>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                为已缓存的封面提取本地 HSV + 空间颜色矩 + 梯度方向视觉向量，用于「画风」与「混合」相似作品。
+              </span>
+              {visualJobId !== null && (
+                <span className="badge bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                  任务 #{visualJobId} 已提交
+                </span>
+              )}
+            </div>
+          </SectionCard>
 
           <SectionCard
             title="推送通知"

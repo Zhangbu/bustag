@@ -103,6 +103,7 @@ const JOB_TYPE_LABELS: Record<string, string> = {
   import_db: "旧库导入",
   train: "模型训练",
   recommend: "推荐重算",
+  visual_index: "视觉索引",
 };
 
 export function jobStatusLabel(status: string): string {

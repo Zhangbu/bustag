@@ -10,16 +10,18 @@ import joblib
 import numpy as np
 import pytest
 from app.ml import registry
-from app.ml.features import records_to_matrix
+from app.ml.features import load_training_samples, records_to_matrix
 from app.ml.trainer import (
     TrainingResult,
     build_candidates,
+    compute_sample_weights,
     compute_time_decay_weights,
     run_training,
     select_best,
     validate_training_set,
 )
-from helpers import synthetic_records
+from app.models import RateType, RateValue
+from helpers import add_rate, create_item, synthetic_records
 
 
 async def test_run_training_selects_best_and_exports(data_dir) -> None:
@@ -148,3 +150,71 @@ def test_weighted_training_supports_all_candidate_models(data_dir) -> None:
     metrics = result.metrics_payload()
     assert metrics["time_decay_half_life_days"] == 180
     assert metrics["time_decay_enabled"] is True
+
+
+def test_compute_sample_weights_multiplies_strength() -> None:
+    now = datetime(2026, 1, 1, 12, 0, 0)
+    records = [
+        replace(
+            record,
+            rated_at=now - timedelta(days=offset),
+            strength=strength,
+        )
+        for record, offset, strength in zip(
+            synthetic_records(4),
+            (0, 180, 900, 0),
+            (2, 2, 2, 1),
+            strict=True,
+        )
+    ]
+
+    weights = compute_sample_weights(records, half_life_days=180, now=now)
+    assert weights is not None
+    assert weights[0] == pytest.approx(2.0)
+    assert weights[1] == pytest.approx(1.0)
+    assert weights[2] == pytest.approx(0.2)
+    assert weights[3] == pytest.approx(1.0)
+
+
+def test_compute_sample_weights_strength_only_and_disabled() -> None:
+    now = datetime(2026, 1, 1, 12, 0, 0)
+    strong = [
+        replace(record, strength=2 if index == 0 else 1)
+        for index, record in enumerate(synthetic_records(4))
+    ]
+    weights = compute_sample_weights(strong, half_life_days=0, now=now)
+    assert weights is not None
+    assert weights.tolist() == [2.0, 1.0, 1.0, 1.0]
+
+    assert compute_sample_weights(synthetic_records(4), half_life_days=0) is None
+    assert compute_sample_weights(synthetic_records(4), half_life_days=-1) is None
+
+
+def test_run_training_with_strength_only_weights(data_dir) -> None:
+    records = [
+        replace(record, strength=2 if index % 4 == 0 else 1)
+        for index, record in enumerate(synthetic_records(72))
+    ]
+
+    result = run_training(records, min_samples=50, half_life_days=0)
+    assert all(candidate["error"] is None for candidate in result.candidates)
+    assert result.strength_weighting_enabled is True
+    metrics = result.metrics_payload()
+    assert metrics["strength_weighting_enabled"] is True
+    assert metrics["time_decay_enabled"] is False
+
+
+async def test_load_training_samples_includes_strength(db_session) -> None:
+    item = await create_item(db_session, "MLSTR-001", tags={"star": ["Alice"]})
+    rate = await add_rate(
+        db_session,
+        item,
+        rate_type=int(RateType.USER_RATE),
+        rate_value=int(RateValue.LIKE),
+    )
+    rate.strength = 2
+    await db_session.commit()
+
+    records = await load_training_samples(db_session)
+    assert len(records) == 1
+    assert records[0].strength == 2

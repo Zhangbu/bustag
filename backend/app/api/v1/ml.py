@@ -143,6 +143,17 @@ async def start_recommendation(
     return MLJobResponse(job_id=job_id, job_type="recommend")
 
 
+@router.post("/visual-index", response_model=MLJobResponse)
+async def start_visual_index(
+    request: Request,
+    _user: CurrentUser,
+) -> MLJobResponse:
+    """Queue background extraction of cached-cover visual vectors."""
+    manager = get_task_manager(request)
+    job_id = await manager.submit("visual_index", {})
+    return MLJobResponse(job_id=job_id, job_type="visual_index")
+
+
 @router.delete("/models/{version_id}", response_model=MessageResponse)
 async def delete_model(
     version_id: int,

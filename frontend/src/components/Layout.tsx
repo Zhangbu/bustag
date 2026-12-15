@@ -3,15 +3,18 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
   BarChart3,
+  Bookmark,
   BrainCircuit,
   Eye,
   EyeOff,
+  Globe2,
   LayoutGrid,
   Library,
   ListTodo,
   LogOut,
   Menu,
   Moon,
+  Rss,
   Search,
   Settings,
   ShieldCheck,
@@ -43,6 +46,9 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/search", label: "全局检索", icon: Search },
   { to: "/model", label: "模型实验室", icon: BrainCircuit },
   { to: "/stats", label: "偏好画像", icon: BarChart3 },
+  { to: "/collections", label: "收藏夹", icon: Bookmark },
+  { to: "/following", label: "关注动态", icon: Rss },
+  { to: "/external", label: "外部历史", icon: Globe2 },
   { to: "/local", label: "本地媒体", icon: Library },
   { to: "/rules", label: "规则管理", icon: ShieldCheck },
   { to: "/settings", label: "系统设置", icon: Settings },
@@ -98,7 +104,7 @@ export function Layout() {
           to={item.to}
           end={item.end}
           className={({ isActive }) =>
-            `nav-link ${isActive ? "nav-link-active" : ""} ${mobile ? "text-xs" : ""}`
+            `nav-link shrink-0 whitespace-nowrap ${isActive ? "nav-link-active" : ""} ${mobile ? "text-xs" : ""}`
           }
         >
           <Icon size={mobile ? 14 : 16} />
@@ -126,7 +132,7 @@ export function Layout() {
               </span>
             </NavLink>
 
-            <nav className="ml-2 hidden min-w-0 flex-1 items-center gap-0.5 lg:flex">
+            <nav className="ml-2 hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto lg:flex">
               {navLinks(false)}
             </nav>
             <div className="flex-1 lg:hidden" />

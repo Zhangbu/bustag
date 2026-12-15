@@ -63,6 +63,7 @@ class CrawlSummary:
     mirror_switches: int = 0
     blocked_mirrors: list[str] = field(default_factory=list)
     error_messages: list[str] = field(default_factory=list)
+    created_item_ids: list[int] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -586,6 +587,8 @@ class AsyncCrawlerEngine:
             summary.tags_created += tags_created
             summary.item_tags_created += links_created
             summary.magnets_created += magnets_created
+            if status == "created":
+                summary.created_item_ids.append(item.id)
             return status
 
     async def _apply_fields(self, session: AsyncSession, item: Item, crawled: CrawledItem) -> None:
