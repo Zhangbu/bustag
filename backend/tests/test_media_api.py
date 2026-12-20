@@ -106,3 +106,40 @@ async def test_cover_errors(
 
 async def test_media_requires_auth(client: AsyncClient) -> None:
     assert (await client.get("/api/v1/media/cover/ANY-001")).status_code == 401
+
+
+async def test_cover_sends_referer_and_cookie_for_hotlink_protection(
+    app_env, auth_client: AsyncClient, app_session, data_dir: Path
+) -> None:
+    await create_item(
+        app_session,
+        "COVER-005",
+        cover_img_url="https://www.javbus.com/pics/cover/crey_b.jpg",
+    )
+    await app_session.commit()
+    await auth_client.put(
+        "/api/v1/settings",
+        json={
+            "crawl.root_url": "https://www.javbus.com",
+            "crawl.cookie": "existmag=all",
+        },
+    )
+
+    seen_headers: list[dict[str, str]] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        seen_headers.append(dict(request.headers))
+        if request.headers.get("referer") != "https://www.javbus.com/":
+            return httpx.Response(403, text="Forbidden")
+        return httpx.Response(
+            200,
+            content=b"\xff\xd8\xff\xe0" + b"\x00" * 16,
+            headers={"content-type": "image/jpeg"},
+        )
+
+    _install_cache(app_env, data_dir / "covers", handler, [])
+
+    response = await auth_client.get("/api/v1/media/cover/COVER-005")
+    assert response.status_code == 200, response.text
+    assert seen_headers[0].get("referer") == "https://www.javbus.com/"
+    assert seen_headers[0].get("cookie") == "existmag=all"

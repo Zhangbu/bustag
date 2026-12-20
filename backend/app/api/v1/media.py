@@ -52,8 +52,20 @@ async def get_cover(
         source_url = urljoin(root_url.rstrip("/") + "/", source_url.lstrip("/"))
 
     proxy = (settings.get("crawl.proxy") or "").strip() or None
+    referer = (settings.get("crawl.referer") or "").strip() or (
+        f"{root_url.rstrip('/')}/" if root_url else None
+    )
+    cookie = (settings.get("crawl.cookie") or "").strip() or None
+    user_agent = (settings.get("crawl.user_agent") or "").strip() or None
     try:
-        path = await cache.ensure(item.fanhao, source_url, proxy=proxy)
+        path = await cache.ensure(
+            item.fanhao,
+            source_url,
+            proxy=proxy,
+            referer=referer,
+            cookie=cookie,
+            user_agent=user_agent,
+        )
     except Exception as exc:  # noqa: BLE001 - surface as a gateway error
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

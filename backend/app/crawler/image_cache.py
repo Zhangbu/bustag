@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import tempfile
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 
@@ -67,7 +68,16 @@ class CoverCache:
         path = self.path_for(fanhao)
         return path if path is not None and path.is_file() else None
 
-    async def ensure(self, fanhao: str, source_url: str, *, proxy: str | None = None) -> Path:
+    async def ensure(
+        self,
+        fanhao: str,
+        source_url: str,
+        *,
+        proxy: str | None = None,
+        referer: str | None = None,
+        cookie: str | None = None,
+        user_agent: str | None = None,
+    ) -> Path:
         """Return a cached cover, downloading and persisting it on a miss."""
         if not source_url.startswith(("http://", "https://")):
             raise ValueError("Cover URL must be an absolute http(s) URL")
@@ -79,10 +89,25 @@ class CoverCache:
             return target
 
         target.parent.mkdir(parents=True, exist_ok=True)
+        resolved_referer = (referer or "").strip()
+        if not resolved_referer:
+            parsed = urlparse(source_url)
+            if parsed.scheme and parsed.netloc:
+                resolved_referer = f"{parsed.scheme}://{parsed.netloc}/"
+
+        headers: dict[str, str] = {
+            "User-Agent": (user_agent or self._user_agent or "Mozilla/5.0").strip(),
+            "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+        }
+        if resolved_referer:
+            headers["Referer"] = resolved_referer
+        if cookie and cookie.strip():
+            headers["Cookie"] = cookie.strip()
+
         kwargs: dict[str, object] = {
             "timeout": self._timeout,
             "follow_redirects": True,
-            "headers": {"User-Agent": self._user_agent or "Mozilla/5.0"},
+            "headers": headers,
         }
         if self._transport is not None:
             kwargs["transport"] = self._transport
