@@ -8,13 +8,15 @@ import {
   type ReactNode,
 } from "react";
 
-import { PRIVACY_STORAGE_KEY } from "../lib/storage";
+import { AUTO_BLUR_STORAGE_KEY, PRIVACY_STORAGE_KEY } from "../lib/storage";
 
 export interface PrivacyState {
   privacy: boolean;
   boss: boolean;
+  autoBlurOnHide: boolean;
   togglePrivacy: () => void;
   setPrivacy: (value: boolean) => void;
+  toggleAutoBlurOnHide: () => void;
   toggleBoss: () => void;
   dismissBoss: () => void;
 }
@@ -41,9 +43,27 @@ function readInitialPrivacy(): boolean {
   }
 }
 
+function isMobileViewport(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(max-width: 767px)").matches;
+}
+
+function readInitialAutoBlur(): boolean {
+  try {
+    const stored = localStorage.getItem(AUTO_BLUR_STORAGE_KEY);
+    if (stored !== null) return stored === "true";
+  } catch {
+    /* ignore */
+  }
+  return isMobileViewport();
+}
+
 export function usePrivacyMode(): PrivacyState {
   const [privacy, setPrivacyState] = useState<boolean>(readInitialPrivacy);
   const [boss, setBoss] = useState(false);
+  const [autoBlurOnHide, setAutoBlurOnHide] = useState<boolean>(readInitialAutoBlur);
 
   useEffect(() => {
     try {
@@ -53,10 +73,40 @@ export function usePrivacyMode(): PrivacyState {
     }
   }, [privacy]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(AUTO_BLUR_STORAGE_KEY, String(autoBlurOnHide));
+    } catch {
+      /* ignore */
+    }
+  }, [autoBlurOnHide]);
+
   const setPrivacy = useCallback((value: boolean) => setPrivacyState(value), []);
   const togglePrivacy = useCallback(() => setPrivacyState((value) => !value), []);
+  const toggleAutoBlurOnHide = useCallback(() => setAutoBlurOnHide((value) => !value), []);
   const toggleBoss = useCallback(() => setBoss((value) => !value), []);
   const dismissBoss = useCallback(() => setBoss(false), []);
+
+  // Mobile privacy guard: blur as soon as the app is backgrounded (switching
+  // to WeChat, locking the screen, or navigating away) so it is already
+  // protected when the user returns.
+  useEffect(() => {
+    if (!autoBlurOnHide) return;
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        setPrivacyState(true);
+      }
+    };
+    const handlePageHide = () => {
+      setPrivacyState(true);
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", handlePageHide);
+    };
+  }, [autoBlurOnHide]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -82,12 +132,23 @@ export function usePrivacyMode(): PrivacyState {
     () => ({
       privacy,
       boss,
+      autoBlurOnHide,
       togglePrivacy,
       setPrivacy,
+      toggleAutoBlurOnHide,
       toggleBoss,
       dismissBoss,
     }),
-    [privacy, boss, togglePrivacy, setPrivacy, toggleBoss, dismissBoss],
+    [
+      privacy,
+      boss,
+      autoBlurOnHide,
+      togglePrivacy,
+      setPrivacy,
+      toggleAutoBlurOnHide,
+      toggleBoss,
+      dismissBoss,
+    ],
   );
 }
 

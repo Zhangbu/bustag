@@ -2,6 +2,7 @@
 
 export const THEME_STORAGE_KEY = "bustag.theme";
 export const PRIVACY_STORAGE_KEY = "bustag.privacy";
+export const AUTO_BLUR_STORAGE_KEY = "bustag.auto-blur-on-hide";
 const DEFAULT_PASSWORD_KEY = "bustag.default-password";
 
 export function hasDefaultPasswordFlag(): boolean {

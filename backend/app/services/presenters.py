@@ -220,6 +220,7 @@ def build_item_read(
         explain=rate_schema.explain if rate_schema else [],
         whitelisted=whitelisted,
         strength=int(rate.strength or 1) if rate is not None else 1,
+        sample_image_count=len(parse_sample_images(item.sample_images_json)),
     )
 
 

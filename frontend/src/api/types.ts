@@ -67,6 +67,7 @@ export interface ItemRead {
   explain: ExplainReason[];
   whitelisted: boolean;
   strength: number;
+  sample_image_count?: number;
 }
 
 export interface ItemMagnet {

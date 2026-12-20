@@ -52,6 +52,7 @@ class ItemRead(BaseModel):
     explain: list[dict[str, Any]] = Field(default_factory=list)
     whitelisted: bool = False
     strength: int = 1
+    sample_image_count: int = 0
 
 
 class ItemMagnetRead(BaseModel):

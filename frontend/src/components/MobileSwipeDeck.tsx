@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import {
   CalendarDays,
@@ -14,7 +14,7 @@ import {
 
 import type { ItemRead } from "../api/types";
 import { usePrivacy } from "../hooks/usePrivacyMode";
-import { formatDate } from "../lib/utils";
+import { formatDate, splitReason } from "../lib/utils";
 
 export type SwipeDirection = "left" | "right" | "up" | "down";
 
@@ -25,10 +25,13 @@ interface MobileSwipeDeckProps {
   onSkip: (item: ItemRead) => void;
   onUndo: () => void;
   onOpenDetail: (item: ItemRead) => void;
+  showReasons?: boolean;
 }
 
 const SWIPE_THRESHOLD = 90;
 const FLY_DURATION = 280;
+const MAX_SAMPLE_IMAGES = 8;
+const TAP_MOVE_TOLERANCE = 10;
 const SNAP_TRANSITION =
   "transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease";
 const FLY_TRANSITION =
@@ -42,6 +45,29 @@ interface DragState {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+function vibrate(ms: number): void {
+  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+    try {
+      navigator.vibrate(ms);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function buildImageUrls(item: ItemRead): string[] {
+  const fanhao = encodeURIComponent(item.fanhao);
+  const sampleCount = Math.min(
+    MAX_SAMPLE_IMAGES,
+    Math.max(0, item.sample_image_count ?? 0),
+  );
+  const urls = [`/api/v1/media/cover/${fanhao}`];
+  for (let index = 0; index < sampleCount; index += 1) {
+    urls.push(`/api/v1/media/sample/${fanhao}/${index}`);
+  }
+  return urls;
 }
 
 function flyTransform(direction: SwipeDirection, dx: number, dy: number): string {
@@ -61,13 +87,17 @@ function flyTransform(direction: SwipeDirection, dx: number, dy: number): string
 
 function DeckCard({
   item,
+  imageIndex,
+  showReasons,
   onOpenDetail,
 }: {
   item: ItemRead;
+  imageIndex: number;
+  showReasons: boolean;
   onOpenDetail: (item: ItemRead) => void;
 }) {
   const { privacy } = usePrivacy();
-  const [coverFailed, setCoverFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const blurClass = privacy ? "privacy-blur" : "";
   const scorePercent =
     item.score === null || item.score === undefined ? null : Math.round(item.score * 100);
@@ -75,20 +105,39 @@ function DeckCard({
   const tagValues = Array.from(new Set(Object.values(item.tags).flat())).slice(0, 5);
   const isStrong = item.strength >= 2 && item.rate?.rate_value === 1;
 
+  const images = useMemo(() => buildImageUrls(item), [item]);
+  const safeIndex = clamp(imageIndex, 0, images.length - 1);
+  const currentSrc = images[safeIndex] ?? images[0];
+  const imageFailed = failedSrc === currentSrc;
+
   return (
     <div className="relative h-full w-full overflow-hidden rounded-3xl bg-slate-900 shadow-2xl">
-      {coverFailed ? (
+      {images.length > 1 && (
+        <div className="pointer-events-none absolute inset-x-3 top-2.5 z-20 flex gap-1">
+          {images.map((src, index) => (
+            <span
+              key={src}
+              className={`h-[3px] flex-1 rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.45)] transition-colors ${
+                index <= safeIndex ? "bg-white" : "bg-white/30"
+              }`}
+            />
+          ))}
+        </div>
+      )}
+
+      {imageFailed ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-800 to-slate-950 text-slate-500">
           <ImageOff size={36} />
           <span className="text-sm font-semibold">{item.fanhao}</span>
         </div>
       ) : (
         <img
-          src={`/api/v1/media/cover/${encodeURIComponent(item.fanhao)}`}
+          key={currentSrc}
+          src={currentSrc}
           alt={item.fanhao}
           draggable={false}
           className={`absolute inset-0 h-full w-full select-none bg-slate-800 object-cover ${blurClass}`}
-          onError={() => setCoverFailed(true)}
+          onError={() => setFailedSrc(currentSrc)}
         />
       )}
 
@@ -140,6 +189,31 @@ function DeckCard({
             )}
           </div>
 
+          {showReasons && item.explain.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {item.explain.slice(0, 3).map((reason, index) => {
+                const { text } = splitReason(reason);
+                return (
+                  <span
+                    key={`${reason.feature}-${index}`}
+                    className={`max-w-[10.5rem] truncate rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                      reason.weight >= 0
+                        ? "bg-emerald-500/25 text-emerald-100"
+                        : "bg-rose-500/25 text-rose-100"
+                    }`}
+                    title={`${reason.feature} (${reason.weight >= 0 ? "+" : ""}${reason.weight.toFixed(2)})`}
+                  >
+                    {text}
+                    <span className="ml-1 opacity-75">
+                      {reason.weight >= 0 ? "+" : ""}
+                      {reason.weight.toFixed(2)}
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
           {stars.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1 text-[11px]">
               <span className="text-white/55">演员</span>
@@ -189,12 +263,15 @@ export function MobileSwipeDeck({
   onSkip,
   onUndo,
   onOpenDetail,
+  showReasons = false,
 }: MobileSwipeDeckProps) {
   const [drag, setDrag] = useState<DragState>({ dx: 0, dy: 0, active: false });
   const [flying, setFlying] = useState<SwipeDirection | null>(null);
+  const [imageIndex, setImageIndex] = useState(0);
   const pointerRef = useRef<{ id: number; startX: number; startY: number } | null>(null);
   const flyingRef = useRef<SwipeDirection | null>(null);
   const timerRef = useRef<number | null>(null);
+  const crossedRef = useRef(false);
   const topRef = useRef<ItemRead | null>(items[0] ?? null);
   const onRateRef = useRef(onRate);
   const onSkipRef = useRef(onSkip);
@@ -208,13 +285,36 @@ export function MobileSwipeDeck({
   useEffect(() => {
     pointerRef.current = null;
     flyingRef.current = null;
+    crossedRef.current = false;
     setFlying(null);
     setDrag({ dx: 0, dy: 0, active: false });
+    setImageIndex(0);
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
   }, [topId]);
+
+  // Preload the covers of the next few stacked cards and the next sample of
+  // the current top card so swipes and image taps never flash blank.
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof Image === "undefined") return;
+    const urls: string[] = [];
+    items.slice(1, 4).forEach((item) => {
+      urls.push(buildImageUrls(item)[0]);
+    });
+    const topItem = items[0];
+    if (topItem) {
+      const topImages = buildImageUrls(topItem);
+      if (imageIndex + 1 < topImages.length) {
+        urls.push(topImages[imageIndex + 1]);
+      }
+    }
+    urls.forEach((url) => {
+      const img = new Image();
+      img.src = url;
+    });
+  }, [items, imageIndex]);
 
   useEffect(() => {
     return () => {
@@ -227,6 +327,7 @@ export function MobileSwipeDeck({
 
   const triggerFly = (direction: SwipeDirection) => {
     if (!topRef.current || flyingRef.current) return;
+    vibrate(15);
     flyingRef.current = direction;
     pointerRef.current = null;
     setFlying(direction);
@@ -252,6 +353,7 @@ export function MobileSwipeDeck({
     const target = event.target as HTMLElement | null;
     if (target?.closest("button, a, input, textarea, select")) return;
     pointerRef.current = { id: event.pointerId, startX: event.clientX, startY: event.clientY };
+    crossedRef.current = false;
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -263,11 +365,16 @@ export function MobileSwipeDeck({
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const pointer = pointerRef.current;
     if (!pointer || pointer.id !== event.pointerId) return;
-    setDrag({
-      dx: event.clientX - pointer.startX,
-      dy: event.clientY - pointer.startY,
-      active: true,
-    });
+    const dx = event.clientX - pointer.startX;
+    const dy = event.clientY - pointer.startY;
+    if (
+      !crossedRef.current &&
+      (Math.abs(dx) >= SWIPE_THRESHOLD || Math.abs(dy) >= SWIPE_THRESHOLD)
+    ) {
+      crossedRef.current = true;
+      vibrate(10);
+    }
+    setDrag({ dx, dy, active: true });
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -281,6 +388,26 @@ export function MobileSwipeDeck({
     }
     const dx = event.clientX - pointer.startX;
     const dy = event.clientY - pointer.startY;
+
+    // Light tap: left 40% goes to the previous image, right 40% to the next.
+    if (Math.hypot(dx, dy) < TAP_MOVE_TOLERANCE) {
+      const topItem = topRef.current;
+      if (topItem) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const ratio = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5;
+        const imageCount = buildImageUrls(topItem).length;
+        if (imageCount > 1) {
+          if (ratio < 0.4) {
+            setImageIndex((value) => Math.max(0, value - 1));
+          } else if (ratio > 0.6) {
+            setImageIndex((value) => Math.min(imageCount - 1, value + 1));
+          }
+        }
+      }
+      setDrag({ dx: 0, dy: 0, active: false });
+      return;
+    }
+
     const horizontal = Math.abs(dx) >= Math.abs(dy);
     if (horizontal && dx >= SWIPE_THRESHOLD) {
       triggerFly("right");
@@ -366,7 +493,12 @@ export function MobileSwipeDeck({
                 onPointerCancel={isTop ? onPointerCancel : undefined}
                 aria-hidden={!isTop}
               >
-                <DeckCard item={item} onOpenDetail={onOpenDetail} />
+                <DeckCard
+                  item={item}
+                  imageIndex={isTop ? imageIndex : 0}
+                  showReasons={showReasons}
+                  onOpenDetail={onOpenDetail}
+                />
 
                 {isTop && (
                   <>
@@ -410,7 +542,7 @@ export function MobileSwipeDeck({
       </div>
 
       <p className="mt-3 text-center text-[11px] text-slate-400 dark:text-slate-500">
-        右滑喜欢 · 左滑不喜欢 · 上滑神作 · 下滑跳过
+        右滑喜欢 · 左滑不喜欢 · 上滑神作 · 下滑跳过 · 轻点左右切图
       </p>
 
       <div className="mt-3 flex items-center justify-center gap-2.5 sm:gap-3">

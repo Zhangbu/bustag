@@ -5,6 +5,7 @@ import {
   BarChart3,
   Bookmark,
   BrainCircuit,
+  Briefcase,
   Eye,
   EyeOff,
   Globe2,
@@ -62,7 +63,8 @@ export function Layout() {
   const { data: user } = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
-  const { privacy, togglePrivacy, boss } = usePrivacy();
+  const { privacy, togglePrivacy, boss, autoBlurOnHide, toggleAutoBlurOnHide, toggleBoss } =
+    usePrivacy();
   const { theme, toggleTheme } = useTheme();
   const { jobs, runningJobs, connected } = useTaskSSE(true);
   const location = useLocation();
@@ -148,11 +150,21 @@ export function Layout() {
               </button>
               <button
                 type="button"
-                className={`btn-ghost p-2 ${privacy ? "text-indigo-600 dark:text-indigo-300" : ""}`}
+                className={`btn-ghost p-2.5 md:p-2 ${privacy ? "text-indigo-600 dark:text-indigo-300" : ""}`}
                 onClick={togglePrivacy}
                 title={`隐私模式（P）· 当前${privacy ? "开启" : "关闭"}`}
+                aria-label="隐私模式"
               >
-                {privacy ? <EyeOff size={17} /> : <Eye size={17} />}
+                {privacy ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+              <button
+                type="button"
+                className="btn-ghost p-2.5 md:hidden"
+                onClick={toggleBoss}
+                title="老板键（B）· 伪装工作屏"
+                aria-label="老板键"
+              >
+                <Briefcase size={18} />
               </button>
               <button
                 type="button"
@@ -296,6 +308,32 @@ export function Layout() {
                   </NavLink>
                 );
               })}
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 px-3 py-2.5 dark:border-slate-700">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  切后台自动模糊
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  切去其他 App 时自动开启隐私保护（移动端默认开启）
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoBlurOnHide}
+                aria-label="切后台自动模糊"
+                className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                  autoBlurOnHide ? "bg-indigo-500" : "bg-slate-300 dark:bg-slate-700"
+                }`}
+                onClick={toggleAutoBlurOnHide}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
+                    autoBlurOnHide ? "translate-x-5" : "translate-x-0.5"
+                  }`}
+                />
+              </button>
             </div>
           </div>
         </div>

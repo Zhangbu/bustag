@@ -54,6 +54,7 @@ import {
   SectionCard,
   Spinner,
 } from "../components/ui";
+import { usePrivacy } from "../hooks/usePrivacyMode";
 import { errorMessage, formatDateTime } from "../lib/utils";
 
 interface SettingsForm {
@@ -170,6 +171,7 @@ export function SettingsPage() {
   const loginHistory = useLoginHistory(30);
   const storageStats = useStorageStats();
   const runMaintenance = useRunMaintenance();
+  const { autoBlurOnHide, toggleAutoBlurOnHide } = usePrivacy();
   const toast = useToast();
 
   const [form, setForm] = useState<SettingsForm>(EMPTY_FORM);
@@ -1408,6 +1410,39 @@ export function SettingsPage() {
             </button>
           </div>
         </form>
+      </SectionCard>
+
+      <SectionCard
+        title="移动端隐私保护"
+        description="切去其他 App 时自动开启模糊保护；移动端顶栏也可一键切换隐私模式与老板键。"
+        className="mt-5"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
+              切后台自动模糊
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              默认移动端开启、桌面端关闭，可随时手动切换。
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoBlurOnHide}
+            aria-label="切后台自动模糊"
+            className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+              autoBlurOnHide ? "bg-indigo-500" : "bg-slate-300 dark:bg-slate-700"
+            }`}
+            onClick={toggleAutoBlurOnHide}
+          >
+            <span
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
+                autoBlurOnHide ? "translate-x-5" : "translate-x-0.5"
+              }`}
+            />
+          </button>
+        </div>
       </SectionCard>
 
       <SectionCard

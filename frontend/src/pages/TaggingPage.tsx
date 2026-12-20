@@ -8,6 +8,7 @@ import {
 import {
   RotateCcw,
   SkipForward,
+  SlidersHorizontal,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
@@ -54,6 +55,7 @@ export function TaggingPage() {
       : false,
   );
   const [mobileView, setMobileView] = useState<"swipe" | "list">("swipe");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [deckQueue, setDeckQueue] = useState<ItemRead[]>([]);
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -324,101 +326,163 @@ export function TaggingPage() {
     return () => window.removeEventListener("keydown", handler);
   }, [current, preview, undoStack, rate.isPending, skip.isPending, handleUndo]);
 
-  return (
-    <div className="animate-fade-in">
-      <PageHeader
-        title="极速打标"
-        description="专注当前卡片，使用键盘快速积累训练样本。所有操作即时生效并可撤销。"
-        actions={
+  const filterControls = (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+        {(
+          [
+            ["unrated", "未打标"],
+            ["liked", "已喜欢"],
+            ["disliked", "已不喜欢"],
+          ] as const
+        ).map(([value, label]) => (
           <button
+            key={value}
             type="button"
-            className="btn-ghost"
-            onClick={() => {
-              resetQueue();
-              void query.refetch();
-            }}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+              filter === value
+                ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
+                : "text-slate-500 dark:text-slate-400"
+            }`}
+            onClick={() => setFilter(value)}
           >
-            <RotateCcw size={15} />
-            重置本页
+            {label}
           </button>
-        }
-      />
-
-      <div className="card mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
-            {(
-              [
-                ["unrated", "未打标"],
-                ["liked", "已喜欢"],
-                ["disliked", "已不喜欢"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                  filter === value
-                    ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                    : "text-slate-500 dark:text-slate-400"
-                }`}
-                onClick={() => setFilter(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <select
-            className="input w-auto py-1.5"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as Sort)}
-          >
-            <option value="uncertain">智能主动学习（不确定优先）</option>
-            <option value="latest">最新优先</option>
-          </select>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 sm:justify-end">
-          <div className="flex rounded-xl bg-slate-100 p-1 md:hidden dark:bg-slate-800/80">
-            {(
-              [
-                ["swipe", "滑卡"],
-                ["list", "列表"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                  mobileView === value
-                    ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                    : "text-slate-500 dark:text-slate-400"
-                }`}
-                onClick={() => setMobileView(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <Sparkles size={14} className="text-indigo-500" />
-            剩余 {query.data?.total ?? 0} 张 · 本页 {showDeck ? deckItems.length : items.length} 张待处理
-          </div>
-        </div>
+        ))}
       </div>
 
-      {!showDeck && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/60 px-3 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-          <span className="font-semibold text-slate-600 dark:text-slate-300">快捷键</span>
-          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">→ / L</kbd> 喜欢
-          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">← / D</kbd> 不喜欢
-          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">S</kbd> 跳过
-          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Space</kbd> 大图
-          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Z</kbd> 撤销
-          <span className="sm:hidden">左右滑动卡片：右滑喜欢 / 左滑不喜欢</span>
-          <span className="ml-auto hidden sm:inline">当前目标：{current?.fanhao ?? "—"}</span>
+      <select
+        className="input w-auto py-1.5"
+        value={sort}
+        onChange={(event) => setSort(event.target.value as Sort)}
+      >
+        <option value="uncertain">智能主动学习（不确定优先）</option>
+        <option value="latest">最新优先</option>
+      </select>
+    </div>
+  );
+
+  return (
+    <div className="animate-fade-in">
+      {showDeck ? (
+        <div className="mb-2">
+          <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white/90 px-3 py-2 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
+            <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900 dark:text-white">
+              极速打标 · 剩余 {query.data?.total ?? 0} 张
+            </span>
+            <button
+              type="button"
+              className="btn-ghost shrink-0 px-2 py-1 text-xs"
+              onClick={() => setFiltersOpen((value) => !value)}
+            >
+              <SlidersHorizontal size={14} />
+              筛选
+            </button>
+            <div className="flex shrink-0 rounded-xl bg-slate-100 p-0.5 dark:bg-slate-800/80">
+              {(
+                [
+                  ["swipe", "滑卡"],
+                  ["list", "列表"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${
+                    mobileView === value
+                      ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                  onClick={() => setMobileView(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {filtersOpen && (
+            <div className="card mt-2 flex flex-col gap-2 p-3">
+              {filterControls}
+              <button
+                type="button"
+                className="btn-ghost self-start px-2 py-1 text-xs"
+                onClick={() => {
+                  resetQueue();
+                  void query.refetch();
+                }}
+              >
+                <RotateCcw size={13} />
+                重置本页
+              </button>
+            </div>
+          )}
         </div>
+      ) : (
+        <>
+          <PageHeader
+            title="极速打标"
+            description="专注当前卡片，使用键盘快速积累训练样本。所有操作即时生效并可撤销。"
+            actions={
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  resetQueue();
+                  void query.refetch();
+                }}
+              >
+                <RotateCcw size={15} />
+                重置本页
+              </button>
+            }
+          />
+
+          <div className="card mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            {filterControls}
+
+            <div className="flex items-center justify-between gap-2 sm:justify-end">
+              <div className="flex rounded-xl bg-slate-100 p-1 md:hidden dark:bg-slate-800/80">
+                {(
+                  [
+                    ["swipe", "滑卡"],
+                    ["list", "列表"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                      mobileView === value
+                        ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
+                        : "text-slate-500 dark:text-slate-400"
+                    }`}
+                    onClick={() => setMobileView(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <Sparkles size={14} className="text-indigo-500" />
+                剩余 {query.data?.total ?? 0} 张 · 本页{" "}
+                {showDeck ? deckItems.length : items.length} 张待处理
+              </div>
+            </div>
+          </div>
+
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/60 px-3 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">快捷键</span>
+            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">→ / L</kbd> 喜欢
+            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">← / D</kbd>{" "}
+            不喜欢
+            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">S</kbd> 跳过
+            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Space</kbd>{" "}
+            大图
+            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Z</kbd> 撤销
+            <span className="sm:hidden">左右滑动卡片：右滑喜欢 / 左滑不喜欢</span>
+            <span className="ml-auto hidden sm:inline">当前目标：{current?.fanhao ?? "—"}</span>
+          </div>
+        </>
       )}
 
       {query.isLoading ? (
