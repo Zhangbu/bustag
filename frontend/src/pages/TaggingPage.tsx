@@ -17,6 +17,8 @@ import {
 import { useRateItem, useSkipItem, useTagging, useUndoRating } from "../api/hooks";
 import type { ItemRead } from "../api/types";
 import { ItemCard } from "../components/ItemCard";
+import { ItemDetailDrawer } from "../components/ItemDetailDrawer";
+import { MobileSwipeDeck } from "../components/MobileSwipeDeck";
 import { useToast } from "../components/Toast";
 import { EmptyState, Modal, PageHeader, Pagination, Spinner } from "../components/ui";
 import { errorMessage } from "../lib/utils";
@@ -27,6 +29,7 @@ type Sort = "latest" | "uncertain";
 interface UndoEntry {
   itemId: number;
   previous: 0 | 1 | null;
+  item?: ItemRead;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -44,6 +47,14 @@ export function TaggingPage() {
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const undoRef = useRef<UndoEntry[]>([]);
   const [preview, setPreview] = useState<ItemRead | null>(null);
+  const [detailItemId, setDetailItemId] = useState<number | null>(null);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(max-width: 767px)").matches
+      : false,
+  );
+  const [mobileView, setMobileView] = useState<"swipe" | "list">("swipe");
+  const [deckQueue, setDeckQueue] = useState<ItemRead[]>([]);
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef(0);
@@ -60,18 +71,62 @@ export function TaggingPage() {
 
   const query = useTagging({ filter, sort, page, page_size: 24 });
   const items = (query.data?.items ?? []).filter((item) => !removed.has(item.id));
+  const deckItems = deckQueue.filter((item) => !removed.has(item.id));
+  const showDeck = isMobile && mobileView === "swipe";
   const current = items[0] ?? null;
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const onChange = () => setIsMobile(media.matches);
+    onChange();
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
 
   useEffect(() => {
     undoRef.current = [];
     setRemoved(new Set());
     setUndoStack([]);
+    setDeckQueue([]);
     setPage(1);
     dragRef.current = 0;
     touchRef.current = null;
     setDragX(0);
     setDragging(false);
   }, [filter, sort]);
+
+  // Append newly fetched pages to the mobile deck queue (deduped by id).
+  useEffect(() => {
+    if (!isMobile) return;
+    const data = query.data;
+    if (!data || query.isPlaceholderData || data.page !== page) return;
+    setDeckQueue((prev) => {
+      const seen = new Set(prev.map((item) => item.id));
+      const additions = data.items.filter((item) => !seen.has(item.id));
+      if (additions.length === 0) return prev;
+      return [...prev, ...additions];
+    });
+  }, [isMobile, page, query.data, query.isPlaceholderData]);
+
+  // Silently preload the next page when the deck is running low.
+  const deckRemaining = deckItems.length;
+  useEffect(() => {
+    if (!isMobile || mobileView !== "swipe") return;
+    if (query.isFetching || query.isPlaceholderData) return;
+    const data = query.data;
+    if (!data || data.page !== page) return;
+    if (deckRemaining <= 5 && page < data.pages) {
+      setPage(page + 1);
+    }
+  }, [
+    isMobile,
+    mobileView,
+    deckRemaining,
+    page,
+    query.data,
+    query.isFetching,
+    query.isPlaceholderData,
+  ]);
 
   const resetDrag = () => {
     dragRef.current = 0;
@@ -84,6 +139,7 @@ export function TaggingPage() {
     undoRef.current = [];
     setUndoStack([]);
     setRemoved(new Set());
+    setDeckQueue([]);
     resetDrag();
   };
 
@@ -106,6 +162,11 @@ export function TaggingPage() {
         next.delete(entry.itemId);
         return next;
       });
+      setDeckQueue((prev) => {
+        const restored = entry.item ?? prev.find((item) => item.id === entry.itemId);
+        if (!restored) return prev;
+        return [restored, ...prev.filter((item) => item.id !== entry.itemId)];
+      });
       toast("已撤销上一步", { tone: "info" });
     } catch (error) {
       toast(errorMessage(error), { tone: "error" });
@@ -117,7 +178,7 @@ export function TaggingPage() {
     setUndoStack(undoRef.current);
   };
 
-  const handleRate = async (item: ItemRead, value: 0 | 1, force = false) => {
+  const handleRate = async (item: ItemRead, value: 0 | 1, strength = 1, force = false) => {
     if (!force && Date.now() < suppressClickUntilRef.current) return;
     if (pendingIds.has(item.id)) return;
     const previous =
@@ -126,12 +187,19 @@ export function TaggingPage() {
     setRemoved((currentSet) => new Set(currentSet).add(item.id));
     resetDrag();
     try {
-      await rate.mutateAsync({ itemId: item.id, value });
-      pushUndo({ itemId: item.id, previous });
-      toast(value === 1 ? "已标记为喜欢" : "已标记为不喜欢", {
-        tone: "success",
-        action: { label: "撤销", onClick: handleUndo },
-      });
+      await rate.mutateAsync({ itemId: item.id, value, strength });
+      pushUndo({ itemId: item.id, previous, item });
+      toast(
+        value === 1
+          ? strength >= 2
+            ? "已标记为神作/强推 ⭐"
+            : "已标记为喜欢"
+          : "已标记为不喜欢",
+        {
+          tone: "success",
+          action: { label: "撤销", onClick: handleUndo },
+        },
+      );
     } catch (error) {
       setRemoved((currentSet) => {
         const next = new Set(currentSet);
@@ -148,8 +216,8 @@ export function TaggingPage() {
     }
   };
 
-  const handleSkip = async (item: ItemRead) => {
-    if (Date.now() < suppressClickUntilRef.current) return;
+  const handleSkip = async (item: ItemRead, force = false) => {
+    if (!force && Date.now() < suppressClickUntilRef.current) return;
     if (pendingIds.has(item.id)) return;
     setPendingIds((prev) => new Set(prev).add(item.id));
     setRemoved((currentSet) => new Set(currentSet).add(item.id));
@@ -209,10 +277,10 @@ export function TaggingPage() {
     }
     if (dx >= 100) {
       suppressClickUntilRef.current = Date.now() + 400;
-      void handleRate(current, 1, true);
+      void handleRate(current, 1, 1, true);
     } else if (dx <= -100) {
       suppressClickUntilRef.current = Date.now() + 400;
-      void handleRate(current, 0, true);
+      void handleRate(current, 0, 1, true);
     } else {
       dragRef.current = 0;
       setDragX(0);
@@ -311,22 +379,47 @@ export function TaggingPage() {
           </select>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <Sparkles size={14} className="text-indigo-500" />
-          剩余 {query.data?.total ?? 0} 张 · 本页 {items.length} 张待处理
+        <div className="flex items-center justify-between gap-2 sm:justify-end">
+          <div className="flex rounded-xl bg-slate-100 p-1 md:hidden dark:bg-slate-800/80">
+            {(
+              [
+                ["swipe", "滑卡"],
+                ["list", "列表"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  mobileView === value
+                    ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
+                    : "text-slate-500 dark:text-slate-400"
+                }`}
+                onClick={() => setMobileView(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <Sparkles size={14} className="text-indigo-500" />
+            剩余 {query.data?.total ?? 0} 张 · 本页 {showDeck ? deckItems.length : items.length} 张待处理
+          </div>
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/60 px-3 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-        <span className="font-semibold text-slate-600 dark:text-slate-300">快捷键</span>
-        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">→ / L</kbd> 喜欢
-        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">← / D</kbd> 不喜欢
-        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">S</kbd> 跳过
-        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Space</kbd> 大图
-        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Z</kbd> 撤销
-        <span className="sm:hidden">左右滑动卡片：右滑喜欢 / 左滑不喜欢</span>
-        <span className="ml-auto hidden sm:inline">当前目标：{current?.fanhao ?? "—"}</span>
-      </div>
+      {!showDeck && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/60 px-3 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+          <span className="font-semibold text-slate-600 dark:text-slate-300">快捷键</span>
+          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">→ / L</kbd> 喜欢
+          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">← / D</kbd> 不喜欢
+          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">S</kbd> 跳过
+          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Space</kbd> 大图
+          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Z</kbd> 撤销
+          <span className="sm:hidden">左右滑动卡片：右滑喜欢 / 左滑不喜欢</span>
+          <span className="ml-auto hidden sm:inline">当前目标：{current?.fanhao ?? "—"}</span>
+        </div>
+      )}
 
       {query.isLoading ? (
         <Spinner label="正在加载打标队列…" />
@@ -340,6 +433,41 @@ export function TaggingPage() {
             </button>
           }
         />
+      ) : showDeck ? (
+        deckItems.length === 0 ? (
+          query.isFetching ? (
+            <Spinner label="正在加载更多…" />
+          ) : (
+            <EmptyState
+              icon={ThumbsUp}
+              title="本页已全部处理"
+              description="可以刷新队列获取更多作品，或切换筛选与排序条件。"
+              action={
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => {
+                    resetQueue();
+                    void query.refetch();
+                  }}
+                >
+                  刷新队列
+                </button>
+              }
+            />
+          )
+        ) : (
+          <MobileSwipeDeck
+            items={deckItems}
+            canUndo={undoStack.length > 0}
+            onRate={(item, value, strength) =>
+              void handleRate(item, value, strength ?? 1, true)
+            }
+            onSkip={(item) => void handleSkip(item, true)}
+            onUndo={() => void handleUndo()}
+            onOpenDetail={(item) => setDetailItemId(item.id)}
+          />
+        )
       ) : items.length === 0 ? (
         <EmptyState
           icon={ThumbsUp}
@@ -488,6 +616,12 @@ export function TaggingPage() {
           </>
         )}
       </Modal>
+
+      <ItemDetailDrawer
+        itemId={detailItemId}
+        open={detailItemId !== null}
+        onClose={() => setDetailItemId(null)}
+      />
     </div>
   );
 }
