@@ -4,9 +4,12 @@ import {
   CheckCircle2,
   FlaskConical,
   History,
+  Image as ImageIcon,
   Loader2,
   RefreshCw,
   RotateCcw,
+  SkipForward,
+  Tags,
   Trash2,
   TrendingUp,
 } from "lucide-react";
@@ -66,6 +69,12 @@ export function ModelPage() {
   const focus = active ?? latest;
   const candidates = focus?.metrics?.candidates ?? [];
   const bestCandidate = focus?.metrics?.selection?.best;
+  const modelMetrics = focus?.metrics;
+  const visualEnabled = modelMetrics?.visual_features_enabled === true;
+  const visualDim = modelMetrics?.visual_dim ?? 0;
+  const visualCoverage = modelMetrics?.visual_coverage ?? 0;
+  const externalTagsEnabled = modelMetrics?.external_tags_enabled === true;
+  const skipNegativeCount = modelMetrics?.skip_negative_count ?? 0;
 
   const chartData = [...models]
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
@@ -177,6 +186,72 @@ export function ModelPage() {
               accent="text-amber-500"
             />
           </div>
+
+          <SectionCard
+            title="v1.3 多模态与反馈融合状态"
+            description={
+              focus
+                ? `来自 ${focus.version} 的训练特征快照：封面视觉特征、外部标签与隐式跳过弱负样本。`
+                : "训练后展示视觉特征、外部标签融合与隐式跳过弱负样本状态。"
+            }
+          >
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <ImageIcon size={13} /> 封面视觉特征
+                </p>
+                <p className="mt-1 flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-white">
+                  <span
+                    className={`badge ${
+                      visualEnabled
+                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                        : "bg-slate-500/10 text-slate-500 dark:text-slate-400"
+                    }`}
+                  >
+                    {visualEnabled ? "已启用" : "未启用"}
+                  </span>
+                  {visualEnabled && (
+                    <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                      {visualDim} 维
+                    </span>
+                  )}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  视觉样本覆盖率 {formatPercent(visualCoverage, 1)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <Tags size={13} /> 外部标签融合
+                </p>
+                <p className="mt-1">
+                  <span
+                    className={`badge ${
+                      externalTagsEnabled
+                        ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
+                        : "bg-slate-500/10 text-slate-500 dark:text-slate-400"
+                    }`}
+                  >
+                    {externalTagsEnabled ? "已融合" : "未启用"}
+                  </span>
+                </p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  ext: 命名空间外部平台与标签特征
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <SkipForward size={13} /> 隐式跳过弱负样本
+                </p>
+                <p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
+                  {skipNegativeCount}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  低权重弱负反馈参与训练
+                </p>
+              </div>
+            </div>
+          </SectionCard>
 
           <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
             <SectionCard

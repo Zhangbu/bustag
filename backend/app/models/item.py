@@ -193,8 +193,36 @@ class LocalItem(Base):
     item: Mapped[Item] = relationship(back_populates="local_item")
 
 
+class ItemInteraction(Base):
+    """Lightweight implicit interaction signals (e.g. ``skip``) per item."""
+
+    __tablename__ = "item_interactions"
+    __table_args__ = (
+        UniqueConstraint(
+            "item_id", "interaction_type", name="uq_item_interactions_item_type"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    item_id: Mapped[int] = mapped_column(
+        ForeignKey("items.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    interaction_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging helper
+        return (
+            f"<ItemInteraction item_id={self.item_id} "
+            f"type={self.interaction_type!r} count={self.count}>"
+        )
+
+
 __all__ = [
     "Item",
+    "ItemInteraction",
     "ItemMagnet",
     "ItemRate",
     "ItemTag",

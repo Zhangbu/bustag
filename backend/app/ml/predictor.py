@@ -16,6 +16,9 @@ from app.core.logging import get_logger
 from app.ml import registry
 from app.ml.features import (
     EMPTY_TAG_TOKEN,
+    MATRIX_COLUMNS,
+    VISUAL_FEATURE_PREFIX,
+    VISUAL_REASON_LABEL,
     ItemFeatureRecord,
     extract_feature_names,
     load_recommendation_samples,
@@ -23,7 +26,7 @@ from app.ml.features import (
 )
 from app.models import ItemRate, ModelVersion, PreferenceRule, RateType
 from app.models.base import utcnow
-from app.services.settings import as_float, load_app_settings
+from app.services.settings import as_bool, as_float, load_app_settings
 
 logger = get_logger("ml.predictor")
 
@@ -83,11 +86,25 @@ def _format_reasons(
     indices: np.ndarray,
     contributions: np.ndarray,
 ) -> list[dict[str, Any]]:
-    pairs = [
+    raw_pairs = [
         (names[int(index)], float(weight))
         for index, weight in zip(indices, contributions, strict=False)
         if abs(float(weight)) > 1e-9
     ]
+    if not raw_pairs:
+        return []
+
+    # Collapse the dense visual embedding block into one readable reason so
+    # dozens of raw dimensions do not flood the explanation list.
+    visual_total = 0.0
+    pairs: list[tuple[str, float]] = []
+    for name, weight in raw_pairs:
+        if name.startswith(VISUAL_FEATURE_PREFIX):
+            visual_total += weight
+        else:
+            pairs.append((name, weight))
+    if abs(visual_total) > 1e-9:
+        pairs.append((VISUAL_REASON_LABEL, visual_total))
     if not pairs:
         return []
 
@@ -188,6 +205,40 @@ def generate_explanations(
     return _occlusion_explanations(classifier, transformed, probabilities, names)
 
 
+def _pipeline_visual_dim(pipeline: Any) -> int:
+    """Infer the number of visual feature columns expected by a pipeline.
+
+    Old v1.2 artifacts expect only the four base columns (returns ``0``), while
+    v1.3 pipelines trained with cover embeddings expect ``4 + visual_dim``.
+    """
+    try:
+        transformer = pipeline.named_steps["features"]
+    except Exception:  # pragma: no cover - defensive for custom artifacts
+        transformer = None
+    if transformer is not None:
+        transformers = getattr(transformer, "transformers_", None)
+        if transformers:
+            for name, _trans, columns in transformers:
+                if name == "visual":
+                    try:
+                        return len(columns)
+                    except TypeError:  # pragma: no cover - defensive
+                        break
+        n_features = getattr(transformer, "n_features_in_", None)
+        if (
+            isinstance(n_features, (int, np.integer))
+            and int(n_features) > len(MATRIX_COLUMNS)
+        ):
+            return int(n_features) - len(MATRIX_COLUMNS)
+    n_features = getattr(pipeline, "n_features_in_", None)
+    if (
+        isinstance(n_features, (int, np.integer))
+        and int(n_features) > len(MATRIX_COLUMNS)
+    ):
+        return int(n_features) - len(MATRIX_COLUMNS)
+    return 0
+
+
 def predict_batch(
     pipeline: Any,
     records: list[ItemFeatureRecord],
@@ -198,7 +249,8 @@ def predict_batch(
     if not records:
         return []
 
-    matrix = records_to_matrix(records)
+    visual_dim = _pipeline_visual_dim(pipeline)
+    matrix = records_to_matrix(records, visual_dim=visual_dim)
     probabilities = np.asarray(pipeline.predict_proba(matrix), dtype=float)
     positive_index = _positive_class_index(pipeline.classes_)
     scores = probabilities[:, positive_index]
@@ -289,13 +341,16 @@ async def recommend_items(
     if version is None:
         raise NoActiveModelError("No active model version; train a model first")
 
+    settings = await load_app_settings(session)
     if threshold is None:
-        settings = await load_app_settings(session)
         threshold = as_float(settings.get("ml.recommend_threshold"), 0.5)
+    use_external_tags = as_bool(settings.get("ml.use_external_tags"), True)
 
     pipeline = await asyncio.to_thread(load_pipeline, version)
     records = await load_recommendation_samples(
-        session, recompute_existing=recompute_existing
+        session,
+        recompute_existing=recompute_existing,
+        use_external_tags=use_external_tags,
     )
     rules = await _load_rules(session)
 

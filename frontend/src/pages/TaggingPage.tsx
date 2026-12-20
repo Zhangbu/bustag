@@ -5,9 +5,16 @@ import {
   useState,
   type TouchEvent as ReactTouchEvent,
 } from "react";
-import { RotateCcw, Sparkles, ThumbsDown, ThumbsUp, Undo2 } from "lucide-react";
+import {
+  RotateCcw,
+  SkipForward,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+  Undo2,
+} from "lucide-react";
 
-import { useRateItem, useTagging, useUndoRating } from "../api/hooks";
+import { useRateItem, useSkipItem, useTagging, useUndoRating } from "../api/hooks";
 import type { ItemRead } from "../api/types";
 import { ItemCard } from "../components/ItemCard";
 import { useToast } from "../components/Toast";
@@ -47,6 +54,7 @@ export function TaggingPage() {
   } | null>(null);
   const suppressClickUntilRef = useRef(0);
   const rate = useRateItem();
+  const skip = useSkipItem();
   const undoRating = useUndoRating();
   const toast = useToast();
 
@@ -140,6 +148,31 @@ export function TaggingPage() {
     }
   };
 
+  const handleSkip = async (item: ItemRead) => {
+    if (Date.now() < suppressClickUntilRef.current) return;
+    if (pendingIds.has(item.id)) return;
+    setPendingIds((prev) => new Set(prev).add(item.id));
+    setRemoved((currentSet) => new Set(currentSet).add(item.id));
+    resetDrag();
+    try {
+      await skip.mutateAsync(item.id);
+      toast("已跳过，将作为弱负反馈参与后续训练", { tone: "info" });
+    } catch (error) {
+      setRemoved((currentSet) => {
+        const next = new Set(currentSet);
+        next.delete(item.id);
+        return next;
+      });
+      toast(errorMessage(error), { tone: "error" });
+    } finally {
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
+    }
+  };
+
   const onTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
     if (current && pendingIds.has(current.id)) return;
     const touch = event.touches[0];
@@ -214,11 +247,14 @@ export function TaggingPage() {
       } else if (event.key === "ArrowLeft" || key === "d") {
         event.preventDefault();
         void handleRate(current, 0);
+      } else if (key === "s") {
+        event.preventDefault();
+        void handleSkip(current);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [current, preview, undoStack, rate.isPending, handleUndo]);
+  }, [current, preview, undoStack, rate.isPending, skip.isPending, handleUndo]);
 
   return (
     <div className="animate-fade-in">
@@ -285,6 +321,7 @@ export function TaggingPage() {
         <span className="font-semibold text-slate-600 dark:text-slate-300">快捷键</span>
         <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">→ / L</kbd> 喜欢
         <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">← / D</kbd> 不喜欢
+        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">S</kbd> 跳过
         <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Space</kbd> 大图
         <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Z</kbd> 撤销
         <span className="sm:hidden">左右滑动卡片：右滑喜欢 / 左滑不喜欢</span>
@@ -373,7 +410,7 @@ export function TaggingPage() {
                   <ItemCard
                     item={item}
                     actions={
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-3 gap-2">
                         <button
                           type="button"
                           className="btn-success py-2"
@@ -391,6 +428,15 @@ export function TaggingPage() {
                         >
                           <ThumbsDown size={15} />
                           不喜欢
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary py-2"
+                          disabled={pendingIds.has(item.id)}
+                          onClick={() => void handleSkip(item)}
+                        >
+                          <SkipForward size={15} />
+                          跳过
                         </button>
                       </div>
                     }

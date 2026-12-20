@@ -272,7 +272,22 @@ async def train_task_handler(context: TaskContext, payload: dict[str, Any]) -> d
     """Train candidate models, select the best and activate it."""
     async with AsyncSessionLocal() as session:
         settings = await load_app_settings(session)
-        records = await load_training_samples(session)
+        use_visual_features = as_bool(
+            settings.get("ml.use_visual_features"), True
+        )
+        use_external_tags = as_bool(settings.get("ml.use_external_tags"), True)
+        use_skip_feedback = as_bool(settings.get("ml.use_skip_feedback"), True)
+        skip_threshold = as_int(
+            settings.get("ml.skip_negative_threshold"), 2
+        )
+        skip_weight = as_float(settings.get("ml.skip_negative_weight"), 0.35)
+        records = await load_training_samples(
+            session,
+            include_skips=use_skip_feedback,
+            skip_threshold=skip_threshold,
+            skip_weight=skip_weight,
+            use_external_tags=use_external_tags,
+        )
         min_samples = as_int(settings.get("ml.min_train_samples"), 50)
         half_life_days = as_float(
             settings.get("ml.time_decay_half_life_days"), 180.0
@@ -290,6 +305,7 @@ async def train_task_handler(context: TaskContext, payload: dict[str, Any]) -> d
         records,
         min_samples=min_samples,
         half_life_days=half_life_days,
+        use_visual_features=use_visual_features,
     )
 
     async with AsyncSessionLocal() as session:
@@ -338,7 +354,7 @@ async def recommend_task_handler(
 async def visual_index_task_handler(
     context: TaskContext, payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Extract local cover visual embeddings for cached covers."""
+    """Extract cover visual embeddings for cached covers."""
     from app.core.config import get_settings
 
     cache_dir = payload.get("cover_cache_dir")
@@ -346,10 +362,30 @@ async def visual_index_task_handler(
         cache_dir = get_settings().data_dir / "cache" / "covers"
 
     async with AsyncSessionLocal() as session:
+        settings = await load_app_settings(session)
+        endpoint = str(
+            payload.get("embedding_endpoint")
+            or settings.get("ai.embedding_endpoint")
+            or ""
+        ).strip()
+        model = str(
+            payload.get("embedding_model")
+            or settings.get("ai.embedding_model")
+            or ""
+        ).strip() or None
+        api_key = str(
+            payload.get("embedding_api_key")
+            or settings.get("ai.embedding_api_key")
+            or settings.get("ai.api_key")
+            or ""
+        ).strip() or None
         return await index_visual_embeddings(
             session,
             Path(str(cache_dir)),
             progress=context,
+            embedding_endpoint=endpoint,
+            embedding_model=model,
+            embedding_api_key=api_key,
         )
 
 

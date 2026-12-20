@@ -8,12 +8,14 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, DbSession
 from app.ml.similarity import find_similar_items
 from app.models import (
     Item,
+    ItemInteraction,
     ItemNote,
     ItemRate,
     ItemTag,
@@ -30,6 +32,7 @@ from app.schemas.item import (
     PaginatedItems,
     SimilarItemRead,
     SimilarItemsResponse,
+    SkipResponse,
     TagAggregate,
     TagListResponse,
 )
@@ -349,6 +352,48 @@ async def similar_items(
             for read in serialized
         ]
     )
+
+
+@router.post("/{item_id}/skip", response_model=SkipResponse)
+async def skip_item(
+    item_id: int,
+    _user: CurrentUser,
+    db: DbSession,
+) -> SkipResponse:
+    """Record an implicit skip (weak negative signal) for *item_id*."""
+    item = await db.get(Item, item_id)
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
+
+    now = utcnow()
+    statement = (
+        sqlite_insert(ItemInteraction)
+        .values(
+            item_id=item_id,
+            interaction_type="skip",
+            count=1,
+            updated_at=now,
+        )
+        .on_conflict_do_update(
+            index_elements=["item_id", "interaction_type"],
+            set_={
+                "count": ItemInteraction.count + 1,
+                "updated_at": now,
+            },
+        )
+    )
+    await db.execute(statement)
+    await db.commit()
+    skip_count = int(
+        await db.scalar(
+            select(ItemInteraction.count).where(
+                ItemInteraction.item_id == item_id,
+                ItemInteraction.interaction_type == "skip",
+            )
+        )
+        or 0
+    )
+    return SkipResponse(item_id=item_id, skip_count=skip_count)
 
 
 @router.put("/{item_id}/note", response_model=ItemNoteRead)

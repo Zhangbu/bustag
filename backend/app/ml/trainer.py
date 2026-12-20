@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -27,6 +28,7 @@ logger = get_logger("ml.trainer")
 
 MIN_TRAIN_NUM = 50
 MIN_CLASS_SAMPLES = 5
+MIN_VISUAL_SAMPLES = 5
 RANDOM_STATE = 42
 CV_FOLDS = 5
 
@@ -56,6 +58,11 @@ class TrainingResult:
     candidates: list[dict[str, Any]]
     time_decay_half_life_days: float = 180.0
     strength_weighting_enabled: bool = False
+    visual_features_enabled: bool = False
+    visual_dim: int = 0
+    visual_coverage: float = 0.0
+    external_tags_enabled: bool = False
+    skip_negative_count: int = 0
     pipeline: Any = field(repr=False, default=None)
 
     def metrics_payload(self) -> dict[str, Any]:
@@ -68,6 +75,11 @@ class TrainingResult:
             "time_decay_half_life_days": self.time_decay_half_life_days,
             "time_decay_enabled": self.time_decay_half_life_days > 0,
             "strength_weighting_enabled": self.strength_weighting_enabled,
+            "visual_features_enabled": self.visual_features_enabled,
+            "visual_dim": self.visual_dim,
+            "visual_coverage": self.visual_coverage,
+            "external_tags_enabled": self.external_tags_enabled,
+            "skip_negative_count": self.skip_negative_count,
             "candidates": self.candidates,
         }
 
@@ -88,11 +100,20 @@ class TrainingResult:
             "cv_folds": self.cv_folds,
             "time_decay_half_life_days": self.time_decay_half_life_days,
             "strength_weighting_enabled": self.strength_weighting_enabled,
+            "visual_features_enabled": self.visual_features_enabled,
+            "visual_dim": self.visual_dim,
+            "visual_coverage": self.visual_coverage,
+            "external_tags_enabled": self.external_tags_enabled,
+            "skip_negative_count": self.skip_negative_count,
             "candidates": self.candidates,
         }
 
 
-def build_candidates() -> dict[str, Any]:
+def build_candidates(
+    *,
+    visual_dim: int = 0,
+    use_visual: bool = False,
+) -> dict[str, Any]:
     """Create fresh candidate pipelines for one training run."""
     from sklearn.ensemble import HistGradientBoostingClassifier
     from sklearn.linear_model import LogisticRegression
@@ -107,9 +128,15 @@ def build_candidates() -> dict[str, Any]:
             random_state=RANDOM_STATE,
         ),
         scale_numeric=True,
+        visual_dim=visual_dim,
+        use_visual=use_visual,
     )
 
-    hist_numeric = build_feature_transformer(scale_numeric=True)
+    hist_numeric = build_feature_transformer(
+        scale_numeric=True,
+        visual_dim=visual_dim,
+        use_visual=use_visual,
+    )
     hist_gb = Pipeline(
         [
             ("features", hist_numeric),
@@ -128,7 +155,13 @@ def build_candidates() -> dict[str, Any]:
         ]
     )
 
-    complement = build_pipeline(ComplementNB(), scale_numeric=False)
+    complement = build_pipeline(
+        ComplementNB(),
+        scale_numeric=False,
+        visual_dim=visual_dim,
+        use_visual=use_visual,
+        non_negative_visual=True,
+    )
 
     return {
         "logistic_regression": logistic,
@@ -211,22 +244,40 @@ def compute_sample_weights(
     half_life_days: float = 180.0,
     now: datetime | None = None,
 ) -> np.ndarray | None:
-    """Combine time-decay and rating-strength weights.
+    """Combine time-decay, rating-strength and explicit override weights.
 
     ``strength=2`` (favourite / strongest signal) doubles a sample's weight.
-    When time decay is disabled but at least one sample has ``strength > 1``,
-    the strength-only weights are returned. Returns ``None`` when neither
-    weighting mechanism is active.
+    ``sample_weight_override`` (used for implicit skip weak negatives) takes
+    precedence over time-decay and strength for that sample, while explicit
+    ratings keep their own weights. Returns ``None`` when no weighting
+    mechanism is active.
     """
     time_weights = compute_time_decay_weights(records, half_life_days, now)
     strengths = _strength_weights(records)
     has_strength = bool(np.any(strengths > 1.0))
 
     if time_weights is None:
-        return strengths if has_strength else None
-    if has_strength:
-        return time_weights * strengths
-    return time_weights
+        weights = strengths if has_strength else None
+    elif has_strength:
+        weights = time_weights * strengths
+    else:
+        weights = time_weights
+
+    overrides = [
+        (index, float(record.sample_weight_override))
+        for index, record in enumerate(records)
+        if record.sample_weight_override is not None
+    ]
+    if not overrides:
+        return weights
+
+    if weights is None:
+        weights = np.ones(len(records), dtype=float)
+    else:
+        weights = np.asarray(weights, dtype=float).copy()
+    for index, value in overrides:
+        weights[index] = value
+    return weights
 
 
 def _evaluate_candidate(
@@ -307,12 +358,39 @@ def _new_version() -> str:
     return f"v{stamp}-{uuid4().hex[:6]}"
 
 
+def _detect_visual_dim(records: list[ItemFeatureRecord]) -> tuple[int, int]:
+    """Return ``(majority_dim, valid_count)`` for non-zero visual vectors."""
+    dims: Counter[int] = Counter()
+    for record in records:
+        vector = record.visual_vector
+        if not vector:
+            continue
+        try:
+            values = np.asarray(vector, dtype=float).ravel()
+        except (TypeError, ValueError):
+            continue
+        if values.size == 0:
+            continue
+        if not np.all(np.isfinite(values)):
+            continue
+        if not np.any(np.abs(values) > 1e-12):
+            continue
+        dims[int(values.size)] += 1
+    if not dims:
+        return 0, 0
+    dim, count = max(dims.items(), key=lambda pair: (pair[1], pair[0]))
+    return dim, count
+
+
 def run_training(
     records: list[ItemFeatureRecord],
     *,
     min_samples: int = MIN_TRAIN_NUM,
     model_dir: Any | None = None,
     half_life_days: float = 180.0,
+    use_visual_features: bool = True,
+    external_tags_enabled: bool | None = None,
+    skip_negative_count: int | None = None,
 ) -> TrainingResult:
     """Train, cross-validate, select and export the best candidate.
 
@@ -324,7 +402,25 @@ def run_training(
 
     y = np.asarray([int(record.label or 0) for record in records], dtype=int)
     n_splits, negative, positive = validate_training_set(y, min_samples=min_samples)
-    features = records_to_matrix(records)
+
+    detected_dim, valid_visual_count = _detect_visual_dim(records)
+    visual_enabled = bool(
+        use_visual_features
+        and detected_dim > 0
+        and valid_visual_count >= MIN_VISUAL_SAMPLES
+    )
+    visual_dim = detected_dim if visual_enabled else 0
+    visual_coverage = (
+        round(valid_visual_count / len(records), 4) if records else 0.0
+    )
+    if external_tags_enabled is None:
+        external_tags_enabled = any(record.external_tags for record in records)
+    if skip_negative_count is None:
+        skip_negative_count = sum(
+            1 for record in records if record.sample_weight_override is not None
+        )
+
+    features = records_to_matrix(records, visual_dim=visual_dim)
     strength_weighting = any(int(record.strength or 1) > 1 for record in records)
     sample_weight = compute_sample_weights(records, half_life_days)
 
@@ -337,11 +433,15 @@ def run_training(
             n_splits,
             sample_weight=sample_weight,
         )
-        for name, pipeline in build_candidates().items()
+        for name, pipeline in build_candidates(
+            visual_dim=visual_dim, use_visual=visual_enabled
+        ).items()
     ]
     best = select_best(candidates)
 
-    pipeline = build_candidates()[best["name"]]
+    pipeline = build_candidates(
+        visual_dim=visual_dim, use_visual=visual_enabled
+    )[best["name"]]
     if sample_weight is not None:
         pipeline.fit(features, y, clf__sample_weight=sample_weight)
     else:
@@ -366,6 +466,11 @@ def run_training(
         candidates=candidates,
         time_decay_half_life_days=float(half_life_days),
         strength_weighting_enabled=strength_weighting,
+        visual_features_enabled=visual_enabled,
+        visual_dim=visual_dim,
+        visual_coverage=visual_coverage,
+        external_tags_enabled=bool(external_tags_enabled),
+        skip_negative_count=int(skip_negative_count),
         pipeline=pipeline,
     )
 
@@ -401,6 +506,7 @@ __all__ = [
     "CV_FOLDS",
     "MIN_CLASS_SAMPLES",
     "MIN_TRAIN_NUM",
+    "MIN_VISUAL_SAMPLES",
     "TrainingResult",
     "build_candidates",
     "compute_sample_weights",

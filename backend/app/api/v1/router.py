@@ -24,6 +24,7 @@ from app.api.v1 import (
     settings,
     stats,
     subscriptions,
+    system,
     tasks,
 )
 from app.core.config import get_settings
@@ -48,6 +49,7 @@ api_router.include_router(collections.router)
 api_router.include_router(subscriptions.router)
 api_router.include_router(external.router)
 api_router.include_router(ai.router)
+api_router.include_router(system.router)
 
 
 @api_router.get("/health", response_model=HealthResponse, tags=["system"])

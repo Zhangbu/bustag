@@ -6,6 +6,7 @@ from app.models.content import Collection, CollectionItem, ItemNote, Subscriptio
 from app.models.external import ExternalActivity
 from app.models.item import (
     Item,
+    ItemInteraction,
     ItemMagnet,
     ItemRate,
     ItemTag,
@@ -15,10 +16,20 @@ from app.models.item import (
     Tag,
 )
 from app.models.ml import ModelVersion
-from app.models.system import AppSetting, JobType, PreferenceRule, TaskJob, TaskStatus, User
+from app.models.system import (
+    ApiToken,
+    AppSetting,
+    JobType,
+    LoginAttempt,
+    PreferenceRule,
+    TaskJob,
+    TaskStatus,
+    User,
+)
 
 __all__ = [
     "AIReport",
+    "ApiToken",
     "AppSetting",
     "Base",
     "Collection",
@@ -26,12 +37,14 @@ __all__ = [
     "ExternalActivity",
     "Item",
     "ItemEmbedding",
+    "ItemInteraction",
     "ItemMagnet",
     "ItemNote",
     "ItemRate",
     "ItemTag",
     "JobType",
     "LocalItem",
+    "LoginAttempt",
     "ModelVersion",
     "PreferenceRule",
     "RateType",

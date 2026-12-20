@@ -29,6 +29,7 @@ from app.models.base import utcnow
 logger = get_logger("ml.vision")
 
 PROVIDER_LOCAL = "local_hsv_hog"
+PROVIDER_EXTERNAL = "external_embedding"
 MODALITY_VISUAL = "visual"
 IMAGE_SIZE = 64
 
@@ -136,6 +137,67 @@ def _normalize_vector(values: list[float]) -> list[float]:
     return [float(round(value, 6)) for value in vector]
 
 
+def _parse_embedding_payload(payload: Any) -> list[float]:
+    """Extract an embedding vector from an OpenAI-compatible response."""
+    vector: Any = None
+    if isinstance(payload, dict):
+        data = payload.get("data")
+        if isinstance(data, list) and data and isinstance(data[0], dict):
+            vector = data[0].get("embedding")
+        if vector is None:
+            vector = payload.get("embedding")
+    if not isinstance(vector, list) or not vector:
+        raise ValueError("External embedding response did not contain a vector")
+    values: list[float] = []
+    for entry in vector:
+        if isinstance(entry, bool) or not isinstance(entry, (int, float)):
+            raise ValueError("External embedding vector contains non-numeric values")
+        values.append(float(entry))
+    return values
+
+
+def extract_external_embedding(
+    image_path: Path,
+    *,
+    endpoint: str,
+    api_key: str | None,
+    model: str | None,
+    timeout: float = 30.0,
+    transport: Any | None = None,
+) -> list[float]:
+    """Call an OpenAI-compatible multimodal embedding endpoint for an image.
+
+    The cover image is encoded as a base64 JPEG data URI and sent in the
+    ``input`` field. The returned vector is L2-normalised.
+    """
+    import base64
+
+    import httpx
+
+    path = Path(image_path)
+    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+    data_uri = f"data:image/jpeg;base64,{encoded}"
+    url = (endpoint or "").strip()
+    if not url:
+        raise ValueError("embedding endpoint is empty")
+
+    payload = {"model": model or "", "input": [{"image": data_uri}]}
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    client_kwargs: dict[str, Any] = {"timeout": timeout}
+    if transport is not None:
+        client_kwargs["transport"] = transport
+    with httpx.Client(**client_kwargs) as client:
+        response = client.post(url, json=payload, headers=headers)
+        response.raise_for_status()
+        body = response.json()
+
+    vector = _parse_embedding_payload(body)
+    return _normalize_vector(vector)
+
+
 async def _report_progress(progress: Any, current: int, total: int, message: str) -> None:
     if progress is None:
         return
@@ -155,12 +217,44 @@ async def index_visual_embeddings(
     session: AsyncSession,
     cover_cache_dir: Path | str | None,
     progress: Any | None = None,
+    *,
+    embedding_endpoint: str | None = None,
+    embedding_model: str | None = None,
+    embedding_api_key: str | None = None,
+    embedding_timeout: float = 30.0,
+    transport: Any | None = None,
 ) -> dict[str, Any]:
     """Extract and persist visual vectors for items with cached covers.
 
     Items without a cached cover are skipped. Existing vectors for an item are
     updated in place, keeping ``UNIQUE(item_id, modality)`` intact.
+
+    When ``ai.embedding_endpoint`` is configured (explicitly or via app
+    settings), the external multimodal embedding API is preferred; any single
+    item failure logs a warning and falls back to the local 83-dim HSV/HOG
+    extractor so the batch job never aborts.
     """
+    from app.services.settings import load_app_settings
+
+    settings = await load_app_settings(session)
+    if embedding_endpoint is not None:
+        endpoint = embedding_endpoint.strip()
+    else:
+        endpoint = (settings.get("ai.embedding_endpoint") or "").strip()
+    if embedding_model is not None:
+        model = embedding_model.strip() or None
+    else:
+        model = (settings.get("ai.embedding_model") or "").strip() or None
+    if embedding_api_key is not None:
+        api_key = embedding_api_key.strip() or None
+    else:
+        api_key = (
+            settings.get("ai.embedding_api_key")
+            or settings.get("ai.api_key")
+            or ""
+        ).strip() or None
+    use_external = bool(endpoint)
+
     cache = CoverCache(Path(cover_cache_dir) if cover_cache_dir is not None else None)
     items = list((await session.scalars(select(Item).order_by(Item.id.asc()))).all())
 
@@ -179,6 +273,9 @@ async def index_visual_embeddings(
     updated = 0
     skipped = 0
     failed = 0
+    fallback_count = 0
+    external_count = 0
+    dims_seen: set[int] = set()
     total = len(items)
     await _report_progress(progress, 0, total, f"Indexing {total} cover images")
 
@@ -191,15 +288,48 @@ async def index_visual_embeddings(
             )
             continue
 
-        try:
-            vector = await asyncio.to_thread(extract_visual_vector, path)
-        except Exception:  # noqa: BLE001 - one corrupt image must not abort the job
-            failed += 1
-            logger.warning("Failed to extract visual vector for %s", item.fanhao, exc_info=True)
-            await _report_progress(progress, index, total, f"{item.fanhao}: extraction failed")
-            continue
+        provider = PROVIDER_EXTERNAL if use_external else PROVIDER_LOCAL
+        vector: list[float] | None = None
+        if use_external:
+            try:
+                vector = await asyncio.to_thread(
+                    extract_external_embedding,
+                    path,
+                    endpoint=endpoint,
+                    api_key=api_key,
+                    model=model,
+                    timeout=embedding_timeout,
+                    transport=transport,
+                )
+                external_count += 1
+            except Exception:  # noqa: BLE001 - fall back to local per image
+                fallback_count += 1
+                provider = PROVIDER_LOCAL
+                vector = None
+                logger.warning(
+                    "External embedding failed for %s; falling back to local HSV/HOG",
+                    item.fanhao,
+                    exc_info=True,
+                )
+
+        if vector is None:
+            try:
+                vector = await asyncio.to_thread(extract_visual_vector, path)
+            except Exception:  # noqa: BLE001 - one corrupt image must not abort the job
+                failed += 1
+                logger.warning(
+                    "Failed to extract visual vector for %s",
+                    item.fanhao,
+                    exc_info=True,
+                )
+                await _report_progress(
+                    progress, index, total, f"{item.fanhao}: extraction failed"
+                )
+                continue
+            provider = PROVIDER_LOCAL
 
         vector = _normalize_vector(vector)
+        dims_seen.add(len(vector))
         payload = json.dumps(vector)
         now = utcnow()
         row = existing.get(item.id)
@@ -207,7 +337,7 @@ async def index_visual_embeddings(
             row = ItemEmbedding(
                 item_id=item.id,
                 modality=MODALITY_VISUAL,
-                provider=PROVIDER_LOCAL,
+                provider=provider,
                 dim=len(vector),
                 vector_json=payload,
                 updated_at=now,
@@ -216,7 +346,7 @@ async def index_visual_embeddings(
             existing[item.id] = row
             indexed += 1
         else:
-            row.provider = PROVIDER_LOCAL
+            row.provider = provider
             row.dim = len(vector)
             row.vector_json = payload
             row.updated_at = now
@@ -227,6 +357,12 @@ async def index_visual_embeddings(
         await _report_progress(progress, index, total, f"{item.fanhao}: indexed")
 
     await session.commit()
+    if len(dims_seen) == 1:
+        summary_dim = next(iter(dims_seen))
+    elif not dims_seen:
+        summary_dim = VISUAL_VECTOR_DIM if not use_external else 0
+    else:
+        summary_dim = 0
     return {
         "total": total,
         "indexed": indexed,
@@ -235,8 +371,15 @@ async def index_visual_embeddings(
         "skipped": skipped,
         "missing": skipped,
         "failed": failed,
-        "dim": VISUAL_VECTOR_DIM,
-        "provider": PROVIDER_LOCAL,
+        "dim": summary_dim,
+        "provider": (
+            PROVIDER_EXTERNAL
+            if use_external and external_count > 0
+            else PROVIDER_LOCAL
+        ),
+        "external_enabled": use_external,
+        "external_indexed": external_count,
+        "fallback_count": fallback_count,
     }
 
 
@@ -246,8 +389,10 @@ extract_visual_embeddings = extract_visual_vector
 
 __all__ = [
     "MODALITY_VISUAL",
+    "PROVIDER_EXTERNAL",
     "PROVIDER_LOCAL",
     "VISUAL_VECTOR_DIM",
+    "extract_external_embedding",
     "extract_visual_embeddings",
     "extract_visual_vector",
     "index_visual_embeddings",

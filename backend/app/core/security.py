@@ -26,6 +26,8 @@ from app.core.config import get_settings
 _PASSWORD_HASHER = PasswordHasher()
 _LEGACY_SHA256_PREFIX = "sha256$"
 _SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+API_TOKEN_PREFIX = "bst_"
+API_TOKEN_PREFIX_LENGTH = 12
 
 
 class TokenError(Exception):
@@ -78,6 +80,21 @@ def password_needs_rehash(stored_hash: str) -> bool:
         except InvalidHashError:
             return True
     return True
+
+
+# ---------------------------------------------------------------------------
+# Personal API tokens
+# ---------------------------------------------------------------------------
+def hash_api_token(raw: str) -> str:
+    """Return the SHA-256 hex digest stored for a personal API token."""
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def generate_api_token() -> tuple[str, str, str]:
+    """Generate ``(raw_token, token_prefix, token_hash)`` for a personal token."""
+    raw_token = f"{API_TOKEN_PREFIX}{secrets.token_urlsafe(32)}"
+    prefix = raw_token[:API_TOKEN_PREFIX_LENGTH]
+    return raw_token, prefix, hash_api_token(raw_token)
 
 
 # ---------------------------------------------------------------------------
@@ -173,10 +190,13 @@ def extract_token(request: Request) -> str | None:
 
 
 __all__ = [
+    "API_TOKEN_PREFIX",
     "TokenError",
     "create_access_token",
     "decode_access_token",
     "extract_token",
+    "generate_api_token",
+    "hash_api_token",
     "hash_password",
     "is_legacy_password_hash",
     "password_needs_rehash",

@@ -217,6 +217,14 @@ export interface ModelMetrics {
     best: string;
     cv_folds: number;
   };
+  time_decay_half_life_days?: number;
+  time_decay_enabled?: boolean;
+  strength_weighting_enabled?: boolean;
+  visual_features_enabled?: boolean;
+  visual_dim?: number;
+  visual_coverage?: number;
+  external_tags_enabled?: boolean;
+  skip_negative_count?: number;
   candidates?: CandidateMetrics[];
 }
 
@@ -647,3 +655,80 @@ export interface AITestResponse {
 }
 
 export type SimilarityMode = "tags" | "visual" | "hybrid";
+
+/* ------------------------------------------------------------------ */
+/* v1.3 Track 1: tokens, login audit, userscript, maintenance          */
+/* ------------------------------------------------------------------ */
+
+export interface ApiTokenRead {
+  id: number;
+  name: string;
+  token_prefix: string;
+  scopes: string;
+  last_used_at: string | null;
+  created_at: string;
+  revoked_at: string | null;
+}
+
+export interface ApiTokenCreated extends ApiTokenRead {
+  token: string;
+}
+
+export interface LoginAttemptRead {
+  id: number;
+  ip: string;
+  username: string;
+  success: boolean;
+  user_agent: string | null;
+  created_at: string;
+}
+
+export interface UserscriptResponse {
+  platform: string;
+  filename: string;
+  script: string;
+  origin_placeholder: string;
+  token_placeholder: string;
+}
+
+export interface StorageStats {
+  data_dir: string;
+  database_bytes: number;
+  cover_cache_count: number;
+  cover_cache_bytes: number;
+  sample_cache_count: number;
+  sample_cache_bytes: number;
+  cache_total_bytes: number;
+  task_count: number;
+  total_bytes: number;
+}
+
+export interface PrunedImagesResult {
+  removed: number;
+  removed_bytes: number;
+  remaining_bytes: number;
+  remaining_files: number;
+  limit_bytes: number;
+}
+
+export interface MaintenanceResult {
+  pruned_images: PrunedImagesResult;
+  deleted_tasks: number;
+  optimized: boolean;
+  vacuumed: boolean;
+  storage: StorageStats;
+}
+
+/* ------------------------------------------------------------------ */
+/* v1.3 Track 2: skip feedback & external tag enrichment               */
+/* ------------------------------------------------------------------ */
+
+export interface SkipResponse {
+  item_id: number;
+  skip_count: number;
+}
+
+export interface EnrichTagsResponse {
+  items_updated: number;
+  tags_added: number;
+}

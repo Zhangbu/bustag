@@ -136,3 +136,8 @@ class RatingResponse(BaseModel):
     rated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SkipResponse(BaseModel):
+    item_id: int
+    skip_count: int

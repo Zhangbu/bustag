@@ -644,22 +644,25 @@ export function ItemDetailDrawer({
                   </p>
                 ) : (
                   <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    {item.sample_images.map((url, index) => (
-                      <button
-                        key={`${url}-${index}`}
-                        type="button"
-                        className="overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800"
-                        onClick={() => setLightbox(url)}
-                        title="查看大图"
-                      >
-                        <img
-                          src={url}
-                          alt={`样品图 ${index + 1}`}
-                          loading="lazy"
-                          className={`aspect-video w-full object-cover ${blurClass}`}
-                        />
-                      </button>
-                    ))}
+                    {item.sample_images.map((_url, index) => {
+                      const sampleSrc = `/api/v1/media/sample/${encodeURIComponent(item.fanhao)}/${index}`;
+                      return (
+                        <button
+                          key={`${item.fanhao}-${index}`}
+                          type="button"
+                          className="overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800"
+                          onClick={() => setLightbox(sampleSrc)}
+                          title="查看大图"
+                        >
+                          <img
+                            src={sampleSrc}
+                            alt={`样品图 ${index + 1}`}
+                            loading="lazy"
+                            className={`aspect-video w-full object-cover ${blurClass}`}
+                          />
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </section>

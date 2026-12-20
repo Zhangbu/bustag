@@ -1,4 +1,4 @@
-"""APScheduler integration for periodic crawls."""
+"""APScheduler integration for periodic crawls and maintenance."""
 
 from __future__ import annotations
 
@@ -6,8 +6,10 @@ from typing import Any
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
 from app.core.logging import get_logger
+from app.services.maintenance import run_maintenance
 from app.services.settings import as_bool, as_int, load_app_settings
 from app.tasks.manager import TaskManager
 
@@ -18,6 +20,7 @@ class CrawlScheduler:
     """Schedules periodic crawl jobs according to ``app_settings``."""
 
     JOB_ID = "scheduled-crawl"
+    MAINTENANCE_JOB_ID = "scheduled-maintenance"
 
     def __init__(self) -> None:
         self._scheduler = AsyncIOScheduler()
@@ -37,27 +40,41 @@ class CrawlScheduler:
         await self.reload()
 
     async def reload(self) -> None:
-        """Re-read ``crawl.enabled`` / ``crawl.interval_seconds`` dynamically."""
+        """Re-read crawl and maintenance schedules dynamically."""
         if not self._scheduler.running:
             return
         async with AsyncSessionLocal() as session:
             settings = await load_app_settings(session)
 
         self._scheduler.remove_all_jobs()
-        if not as_bool(settings.get("crawl.enabled"), False):
-            return
 
-        interval = max(60, as_int(settings.get("crawl.interval_seconds"), 10800))
-        self._scheduler.add_job(
-            self._trigger_crawl,
-            trigger="interval",
-            seconds=interval,
-            id=self.JOB_ID,
-            replace_existing=True,
-            max_instances=1,
-            coalesce=True,
-        )
-        logger.info("Scheduled crawl every %s seconds", interval)
+        if as_bool(settings.get("crawl.enabled"), False):
+            interval = max(60, as_int(settings.get("crawl.interval_seconds"), 10800))
+            self._scheduler.add_job(
+                self._trigger_crawl,
+                trigger="interval",
+                seconds=interval,
+                id=self.JOB_ID,
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+            )
+            logger.info("Scheduled crawl every %s seconds", interval)
+
+        if as_bool(settings.get("maintenance.enabled"), True):
+            interval_hours = max(
+                1, as_int(settings.get("maintenance.interval_hours"), 24)
+            )
+            self._scheduler.add_job(
+                self._trigger_maintenance,
+                trigger="interval",
+                seconds=max(60, interval_hours * 3600),
+                id=self.MAINTENANCE_JOB_ID,
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+            )
+            logger.info("Scheduled maintenance every %s hour(s)", interval_hours)
 
     async def _trigger_crawl(self) -> None:
         if self._app is None:
@@ -85,6 +102,20 @@ class CrawlScheduler:
             },
         )
         logger.info("Scheduled crawl queued as job %s", job_id)
+
+    async def _trigger_maintenance(self) -> None:
+        try:
+            async with AsyncSessionLocal() as session:
+                result = await run_maintenance(
+                    session, get_settings().data_dir, vacuum=False
+                )
+            logger.info(
+                "Scheduled maintenance finished: %s images removed, %s tasks deleted",
+                result["pruned_images"]["removed"],
+                result["deleted_tasks"],
+            )
+        except Exception:  # pragma: no cover - maintenance must not crash scheduler
+            logger.warning("Scheduled maintenance failed", exc_info=True)
 
     def shutdown(self) -> None:
         if self._scheduler.running:

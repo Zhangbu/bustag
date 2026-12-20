@@ -21,7 +21,15 @@ from sqlalchemy import delete, func, or_, select
 from app.api.deps import CurrentUser, DbSession
 from app.api.v1.tasks import get_task_manager
 from app.crawler.anti_bot import BlockedByAntiBotError
-from app.models import ExternalActivity, Item, ItemRate, RateType, RateValue
+from app.models import (
+    ExternalActivity,
+    Item,
+    ItemRate,
+    ItemTag,
+    RateType,
+    RateValue,
+    Tag,
+)
 from app.models.base import utcnow
 from app.schemas.auth import MessageResponse
 from app.schemas.external import (
@@ -30,6 +38,7 @@ from app.schemas.external import (
     ConvertRatingsResponse,
     CrawlMissingResponse,
     DeleteActivitiesResponse,
+    EnrichTagsResponse,
     ExternalActivityListResponse,
     ExternalActivityRead,
     ExternalActivityType,
@@ -41,8 +50,10 @@ from app.schemas.external import (
     PlatformBreakdown,
     RecentPlatform,
     SeriesPrefixCount,
+    UserscriptResponse,
 )
 from app.services.external_importer import (
+    normalize_external_tag,
     parse_external_file_detailed,
     parse_external_record,
     parse_tags_json,
@@ -574,6 +585,94 @@ async def crawl_missing_fanhaos(
     )
 
 
+@router.post("/enrich-tags", response_model=EnrichTagsResponse)
+async def enrich_external_tags(
+    _user: CurrentUser,
+    db: DbSession,
+) -> EnrichTagsResponse:
+    """Sync matched external platform labels into internal ``external`` tags."""
+    rows = list(
+        (
+            await db.scalars(
+                select(ExternalActivity).where(
+                    ExternalActivity.matched_item_id.is_not(None)
+                )
+            )
+        ).all()
+    )
+    if not rows:
+        return EnrichTagsResponse()
+
+    tags_by_item: dict[int, set[str]] = {}
+    for row in rows:
+        if row.matched_item_id is None:
+            continue
+        bucket = tags_by_item.setdefault(row.matched_item_id, set())
+        for raw in (row.platform, row.activity_type, *parse_tags_json(row.tags_json)):
+            slug = normalize_external_tag(raw)
+            if slug:
+                bucket.add(slug)
+
+    all_values = sorted(
+        {value for values in tags_by_item.values() for value in values}
+    )
+    existing_tags: dict[str, Tag] = {}
+    if all_values:
+        existing_tags = {
+            tag.value: tag
+            for tag in (
+                await db.scalars(
+                    select(Tag).where(
+                        Tag.type_ == "external",
+                        Tag.value.in_(all_values),
+                    )
+                )
+            ).all()
+        }
+
+    item_ids = sorted(tags_by_item)
+    existing_links: set[tuple[int, str]] = set()
+    if item_ids:
+        link_rows = (
+            await db.execute(
+                select(ItemTag.item_id, Tag.value)
+                .join(Tag, Tag.id == ItemTag.tag_id)
+                .where(
+                    ItemTag.item_id.in_(item_ids),
+                    Tag.type_ == "external",
+                )
+            )
+        ).all()
+        existing_links = {(item_id, value) for item_id, value in link_rows}
+
+    items_updated = 0
+    tags_added = 0
+    for item_id in item_ids:
+        added_for_item = 0
+        for value in sorted(tags_by_item[item_id]):
+            tag = existing_tags.get(value)
+            if tag is None:
+                tag = Tag(
+                    type_="external",
+                    value=value,
+                    url=f"/external/{value}",
+                )
+                db.add(tag)
+                await db.flush()
+                existing_tags[value] = tag
+            if (item_id, value) in existing_links:
+                continue
+            db.add(ItemTag(item_id=item_id, tag_id=tag.id))
+            existing_links.add((item_id, value))
+            tags_added += 1
+            added_for_item += 1
+        if added_for_item:
+            items_updated += 1
+
+    await db.commit()
+    return EnrichTagsResponse(items_updated=items_updated, tags_added=tags_added)
+
+
 @router.delete("/activities/{activity_id}", response_model=MessageResponse)
 async def delete_activity(
     activity_id: int, _user: CurrentUser, db: DbSession
@@ -604,3 +703,251 @@ async def delete_activities(
 
 
 __all__ = ["router"]
+
+
+# ---------------------------------------------------------------------------
+# Tampermonkey userscript generator (compliance: current-page DOM only)
+# ---------------------------------------------------------------------------
+_USERSCRIPT_TEMPLATE = r"""// ==UserScript==
+// @name         Bustag 外部记录一键直推 (__PLATFORM_LABEL__)
+// @namespace    https://bustag.local/
+// @version      1.3.0
+// @description  仅读取你当前浏览页面的 DOM，使用 localStorage 跨页累积，点击悬浮按钮时通过 GM_xmlhttpRequest 推送到自己的 Bustag 实例。不包含任何自动翻页或验证码绕过逻辑。
+// @match        __MATCH_PATTERNS__
+// @grant        GM_xmlhttpRequest
+// @connect      *
+// @run-at       document-idle
+// ==/UserScript==
+
+(function () {
+  "use strict";
+
+  const BUSTAG_ORIGIN = "__BUSTAG_ORIGIN__";
+  const BUSTAG_TOKEN = "__BUSTAG_TOKEN__";
+  const PLATFORM = "__PLATFORM__";
+  const STORAGE_KEY = "bustag_userscript_queue_" + PLATFORM;
+  const FANHAO_RE = /([a-z0-9]+(?:-[a-z0-9]+)*-\d{2,8})/i;
+
+  function loadQueue() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function saveQueue(list) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(-500)));
+    } catch (error) {
+      /* storage full or disabled */
+    }
+  }
+
+  function upsert(record) {
+    if (!record || !record.url) return;
+    const list = loadQueue();
+    const index = list.findIndex(function (entry) {
+      return entry.url === record.url;
+    });
+    if (index >= 0) {
+      list[index] = Object.assign({}, list[index], record);
+    } else {
+      list.push(record);
+    }
+    saveQueue(list);
+    updateBadge();
+  }
+
+  function cleanTitle(raw, suffixRe) {
+    return String(raw || "").replace(suffixRe, "").trim();
+  }
+
+  function extractMissav() {
+    const path = decodeURIComponent(location.pathname || "");
+    const source = path + " " + (document.title || "");
+    const match = source.match(FANHAO_RE);
+    if (!match) return;
+    const fanhao = match[1].toUpperCase();
+    const heading = document.querySelector("h1");
+    const title = cleanTitle(
+      (heading && heading.textContent) || document.title || "",
+      /\s*[-|–—]\s*missav(?:\.\w+)?\s*$/i
+    );
+    const tags = [];
+    if (/chinese-subtitles?/i.test(path)) tags.push("chinese-subtitle");
+    if (/uncensored/i.test(path)) tags.push("uncensored");
+    upsert({
+      platform: "missav",
+      activity_type: "watch",
+      url: location.href,
+      external_id: fanhao,
+      title: title,
+      fanhao: fanhao,
+      tags: tags,
+      watch_count: 1,
+      activity_at: new Date().toISOString(),
+    });
+  }
+
+  function extractPornhub() {
+    const url = new URL(location.href);
+    const viewkey = url.searchParams.get("viewkey");
+    const isVideoPath = /^\/(video|embed)\//i.test(url.pathname);
+    if (!viewkey && !isVideoPath) return;
+    const heading = document.querySelector("h1");
+    const title = cleanTitle(
+      (heading && heading.textContent) || document.title || "",
+      /\s*[-|–—]\s*pornhub(?:\.com)?\s*$/i
+    );
+    const match = (title + " " + decodeURIComponent(url.pathname)).match(FANHAO_RE);
+    const segments = url.pathname.split("/").filter(Boolean);
+    upsert({
+      platform: "pornhub",
+      activity_type: "watch",
+      url: location.href,
+      external_id: viewkey || (segments.length ? segments[segments.length - 1] : null),
+      title: title,
+      fanhao: match ? match[1].toUpperCase() : null,
+      tags: [],
+      watch_count: 1,
+      activity_at: new Date().toISOString(),
+    });
+  }
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.style.cssText =
+    "position:fixed;right:18px;bottom:18px;z-index:2147483647;padding:10px 14px;" +
+    "border:0;border-radius:999px;background:#4f46e5;color:#fff;font-size:13px;" +
+    "font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(79,70,229,.35);";
+  button.textContent = "推送至 Bustag (0)";
+
+  function updateBadge() {
+    button.textContent = "推送至 Bustag (" + loadQueue().length + ")";
+  }
+
+  button.addEventListener("click", function () {
+    const queue = loadQueue();
+    if (!queue.length) {
+      alert("当前队列为空：请先浏览目标视频页面。");
+      return;
+    }
+    if (!BUSTAG_TOKEN || BUSTAG_TOKEN.indexOf("__BUSTAG_") === 0) {
+      alert("尚未配置 Bustag API Token，请回到 Bustag 设置页重新生成脚本。");
+      return;
+    }
+    const endpoint =
+      BUSTAG_ORIGIN.replace(/\/+$/, "") + "/api/v1/external/import/json";
+    button.disabled = true;
+    button.textContent = "正在推送…";
+    GM_xmlhttpRequest({
+      method: "POST",
+      url: endpoint,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + BUSTAG_TOKEN,
+      },
+      data: JSON.stringify(queue),
+      onload: function (response) {
+        button.disabled = false;
+        if (response.status >= 200 && response.status < 300) {
+          let body = {};
+          try {
+            body = JSON.parse(response.responseText || "{}");
+          } catch (error) {
+            body = {};
+          }
+          localStorage.removeItem(STORAGE_KEY);
+          updateBadge();
+          alert(
+            "已推送 " +
+              (typeof body.imported === "number" ? body.imported : queue.length) +
+              " 条记录到 Bustag"
+          );
+        } else {
+          updateBadge();
+          alert(
+            "推送失败 (HTTP " + response.status + "): " +
+              String(response.responseText || "").slice(0, 200)
+          );
+        }
+      },
+      onerror: function () {
+        button.disabled = false;
+        updateBadge();
+        alert("无法连接到 Bustag 服务器，请检查地址与网络。");
+      },
+    });
+  });
+
+  function collectCurrentPage() {
+    if (PLATFORM === "missav") {
+      extractMissav();
+    } else if (PLATFORM === "pornhub") {
+      extractPornhub();
+    }
+  }
+
+  function mount() {
+    if (!document.body) return;
+    if (!document.body.contains(button)) {
+      document.body.appendChild(button);
+    }
+    collectCurrentPage();
+    updateBadge();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mount, { once: true });
+  } else {
+    mount();
+  }
+})();
+"""
+
+_USERSCRIPT_PLATFORMS: dict[str, dict[str, str]] = {
+    "missav": {
+        "label": "MissAV",
+        "matches": "\n// @match        https://missav.com/*\n"
+        "// @match        https://missav.ws/*\n"
+        "// @match        https://missav.ai/*\n"
+        "// @match        https://missav.wtf/*",
+    },
+    "pornhub": {
+        "label": "Pornhub",
+        "matches": "\n// @match        https://*.pornhub.com/*\n"
+        "// @match        https://pornhub.com/*",
+    },
+}
+
+
+def build_userscript(platform: str) -> str:
+    """Render the Tampermonkey script for a supported external platform."""
+    config = _USERSCRIPT_PLATFORMS[platform]
+    return (
+        _USERSCRIPT_TEMPLATE.replace("__PLATFORM_LABEL__", config["label"])
+        .replace("__PLATFORM__", platform)
+        .replace("__MATCH_PATTERNS__", config["matches"])
+    )
+
+
+@router.get("/userscript", response_model=UserscriptResponse)
+async def get_userscript(
+    _user: CurrentUser,
+    platform: str = Query(default="missav", max_length=32),
+) -> UserscriptResponse:
+    """Return a ready-to-use Tampermonkey script template for a platform."""
+    normalized = platform.strip().lower()
+    if normalized not in _USERSCRIPT_PLATFORMS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="platform must be one of: missav, pornhub",
+        )
+    return UserscriptResponse(
+        platform=normalized,
+        filename=f"bustag-{normalized}.user.js",
+        script=build_userscript(normalized),
+    )

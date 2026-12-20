@@ -41,3 +41,34 @@ class HealthResponse(BaseModel):
     status: str
     version: str
     database: str
+
+
+class ApiTokenCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+
+
+class ApiTokenRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    token_prefix: str
+    scopes: str
+    last_used_at: datetime | None = None
+    created_at: datetime
+    revoked_at: datetime | None = None
+
+
+class ApiTokenCreated(ApiTokenRead):
+    token: str
+
+
+class LoginAttemptRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    ip: str
+    username: str
+    success: bool
+    user_agent: str | None = None
+    created_at: datetime

@@ -17,6 +17,7 @@ from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.database import AsyncSessionLocal, close_db, init_db
 from app.core.logging import configure_logging, get_logger
+from app.core.rate_limit import LoginRateLimiter
 from app.core.security import hash_password
 from app.crawler.image_cache import CoverCache
 from app.models import User
@@ -110,6 +111,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
         debug=settings.debug,
     )
+    app.state.login_rate_limiter = LoginRateLimiter()
 
     if settings.cors_origin_list:
         app.add_middleware(

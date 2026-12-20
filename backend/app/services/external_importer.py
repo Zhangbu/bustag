@@ -33,6 +33,31 @@ FANHAO_TOKEN_RE = re.compile(
     rf"(?<![A-Za-z0-9])({FANHAO_PATTERN})(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
+_FC2_FULL_RE = re.compile(
+    r"^FC2[\s_-]*(?:PPV)?[\s_-]*(\d{4,10})$", re.IGNORECASE
+)
+_FC2_EXTRACT_RE = re.compile(
+    r"(?<![A-Za-z0-9])FC2[\s_-]*(?:PPV)?[\s_-]*(\d{4,10})(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+
+
+def normalize_fanhao(value: str | None) -> str | None:
+    """Normalize a fanhao string, including uncensored FC2 variants.
+
+    ``fc2-4889513`` / ``FC2PPV-4889513`` / ``FC2_PPV_4889513`` all become
+    ``FC2-PPV-4889513``. Other values are stripped and upper-cased.
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    upper = text.upper()
+    fc2_match = _FC2_FULL_RE.fullmatch(text)
+    if fc2_match:
+        return f"FC2-PPV-{fc2_match.group(1)}"
+    return upper
 _NON_CONTENT_SEGMENTS = frozenset(
     {
         "search",
@@ -236,24 +261,34 @@ def _extract_fanhao(*values: str | None) -> str | None:
         if not value:
             continue
         candidate = unquote(value)
+        fc2_match = _FC2_EXTRACT_RE.search(candidate)
+        if fc2_match:
+            return f"FC2-PPV-{fc2_match.group(1)}"
         match = FANHAO_SEARCH_RE.search(candidate)
         if match:
-            return match.group(0).upper()
+            return normalize_fanhao(match.group(0))
         match = FANHAO_TOKEN_RE.search(candidate)
         if match:
-            return match.group(1).upper()
+            return normalize_fanhao(match.group(1))
     return None
 
 
 def _extract_fanhao_segment(path: str) -> str | None:
-    for segment in unquote(path).split("/"):
+    decoded = unquote(path)
+    for segment in decoded.split("/"):
         if not segment:
             continue
+        fc2_match = _FC2_EXTRACT_RE.search(segment)
+        if fc2_match:
+            return f"FC2-PPV-{fc2_match.group(1)}"
         match = FANHAO_TOKEN_RE.search(segment)
         if match:
-            return match.group(1).upper()
-    match = FANHAO_SEARCH_RE.search(unquote(path))
-    return match.group(0).upper() if match else None
+            return normalize_fanhao(match.group(1))
+    fc2_match = _FC2_EXTRACT_RE.search(decoded)
+    if fc2_match:
+        return f"FC2-PPV-{fc2_match.group(1)}"
+    match = FANHAO_SEARCH_RE.search(decoded)
+    return normalize_fanhao(match.group(0)) if match else None
 
 
 def _clean_title(title: str, suffix_re: re.Pattern[str]) -> str:
@@ -422,7 +457,11 @@ def parse_platform_url(
         activity_type, result.activity_type
     )
     if result.fanhao:
-        result.fanhao = _truncate(result.fanhao, 64)
+        previous = result.fanhao
+        normalized = normalize_fanhao(previous) or previous
+        result.fanhao = _truncate(normalized, 64)
+        if result.external_id and result.external_id.upper() == previous.upper():
+            result.external_id = result.fanhao
     if result.external_id:
         result.external_id = _truncate(result.external_id, 128)
     result.tags = _dedupe_tags(result.tags)
@@ -534,7 +573,9 @@ def build_activity(
         parsed.title = clean_title
     parsed.title = _truncate(parsed.title, 512)
     if fanhao and str(fanhao).strip():
-        parsed.fanhao = _truncate(str(fanhao).strip().upper(), 64)
+        parsed.fanhao = _truncate(
+            normalize_fanhao(str(fanhao).strip()) or str(fanhao).strip().upper(), 64
+        )
     if external_id and str(external_id).strip():
         parsed.external_id = _truncate(str(external_id).strip(), 128)
     parsed.watch_count = max(1, int(watch_count or 1))
@@ -833,6 +874,24 @@ def parse_tags_json(raw: str | None) -> list[str]:
     return [str(value) for value in parsed if isinstance(value, str) and value]
 
 
+def normalize_external_tag(value: str | None) -> str | None:
+    """Normalise an external platform label into a compact tag slug.
+
+    Examples: ``"Chinese Subtitle"`` -> ``"chinese-subtitle"`` and
+    ``"uncensored_leak"`` -> ``"uncensored-leak"``. Returns ``None`` when the
+    value is empty after normalisation.
+    """
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if not text:
+        return None
+    text = re.sub(r"[\s_]+", "-", text)
+    text = re.sub(r"[^0-9a-z\u4e00-\u9fff.-]+", "-", text)
+    text = re.sub(r"-{2,}", "-", text).strip("-.")
+    return text or None
+
+
 def _max_datetime(
     first: datetime | None, second: datetime | None
 ) -> datetime | None:
@@ -878,7 +937,7 @@ async def persist_activities(
             activity_type=activity_type,
             external_id=_truncate(activity.external_id, 128) or None,
             title=_truncate(activity.title, 512),
-            fanhao=_truncate(activity.fanhao.upper(), 64)
+            fanhao=_truncate(normalize_fanhao(activity.fanhao) or activity.fanhao, 64)
             if activity.fanhao
             else None,
             tags=_dedupe_tags(activity.tags),
@@ -1004,6 +1063,9 @@ __all__ = [
     "SUPPORTED_PLATFORMS",
     "build_activity",
     "detect_external_format",
+    "normalize_fanhao",
+    "normalize_external_tag",
+    "normalize_fanhao",
     "parse_chrome_history_bytes",
     "parse_external_file",
     "parse_external_file_detailed",

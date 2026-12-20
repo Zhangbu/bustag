@@ -3,25 +3,36 @@ import {
   Bot,
   BrainCircuit,
   CheckCircle2,
+  Clock3,
+  Copy,
   Database,
   Download,
   Gauge,
+  HardDrive,
   Image as ImageIcon,
   KeyRound,
   Loader2,
+  Plus,
   RefreshCw,
   Save,
   Send,
   ShieldCheck,
+  Trash2,
   Wifi,
   XCircle,
 } from "lucide-react";
 
 import { backupApi } from "../api/endpoints";
 import {
+  useApiTokens,
   useChangePassword,
+  useCreateApiToken,
+  useLoginHistory,
+  useRevokeApiToken,
+  useRunMaintenance,
   useSaveSettings,
   useSettings,
+  useStorageStats,
   useTestAI,
   useTestMirrors,
   useTestNotification,
@@ -30,6 +41,8 @@ import {
 } from "../api/hooks";
 import type {
   AITestResponse,
+  ApiTokenCreated,
+  MaintenanceResult,
   MirrorTestResponse,
   NotificationTestResponse,
   ProxyTestResponse,
@@ -41,7 +54,7 @@ import {
   SectionCard,
   Spinner,
 } from "../components/ui";
-import { errorMessage } from "../lib/utils";
+import { errorMessage, formatDateTime } from "../lib/utils";
 
 interface SettingsForm {
   rootUrl: string;
@@ -75,6 +88,13 @@ interface SettingsForm {
   aiApiKey: string;
   aiModel: string;
   aiTimeoutSeconds: string;
+  aiEmbeddingEndpoint: string;
+  aiEmbeddingModel: string;
+  aiEmbeddingApiKey: string;
+  maintenanceEnabled: boolean;
+  coverCacheMaxMb: string;
+  taskRetentionDays: string;
+  maintenanceIntervalHours: string;
 }
 
 const EMPTY_FORM: SettingsForm = {
@@ -109,7 +129,26 @@ const EMPTY_FORM: SettingsForm = {
   aiApiKey: "",
   aiModel: "",
   aiTimeoutSeconds: "45",
+  aiEmbeddingEndpoint: "",
+  aiEmbeddingModel: "",
+  aiEmbeddingApiKey: "",
+  maintenanceEnabled: true,
+  coverCacheMaxMb: "2048",
+  taskRetentionDays: "30",
+  maintenanceIntervalHours: "24",
 };
+
+function formatBytes(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let size = value;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  return `${size >= 10 || unit === 0 ? size.toFixed(0) : size.toFixed(1)} ${units[unit]}`;
+}
 
 function toNumber(value: string): number {
   const parsed = Number(value);
@@ -125,6 +164,12 @@ export function SettingsPage() {
   const testAI = useTestAI();
   const visualIndex = useVisualIndex();
   const changePassword = useChangePassword();
+  const tokensQuery = useApiTokens();
+  const createToken = useCreateApiToken();
+  const revokeToken = useRevokeApiToken();
+  const loginHistory = useLoginHistory(30);
+  const storageStats = useStorageStats();
+  const runMaintenance = useRunMaintenance();
   const toast = useToast();
 
   const [form, setForm] = useState<SettingsForm>(EMPTY_FORM);
@@ -137,6 +182,9 @@ export function SettingsPage() {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [tokenName, setTokenName] = useState("油猴脚本直推");
+  const [createdToken, setCreatedToken] = useState<ApiTokenCreated | null>(null);
+  const [maintenanceResult, setMaintenanceResult] = useState<MaintenanceResult | null>(null);
 
   useEffect(() => {
     const data = settingsQuery.data;
@@ -173,6 +221,13 @@ export function SettingsPage() {
       aiApiKey: data["ai.api_key"] ?? "",
       aiModel: data["ai.model"] ?? "",
       aiTimeoutSeconds: data["ai.timeout_seconds"] ?? "45",
+      aiEmbeddingEndpoint: data["ai.embedding_endpoint"] ?? "",
+      aiEmbeddingModel: data["ai.embedding_model"] ?? "",
+      aiEmbeddingApiKey: data["ai.embedding_api_key"] ?? "",
+      maintenanceEnabled: data["maintenance.enabled"] !== "false",
+      coverCacheMaxMb: data["maintenance.cover_cache_max_mb"] ?? "2048",
+      taskRetentionDays: data["maintenance.task_retention_days"] ?? "30",
+      maintenanceIntervalHours: data["maintenance.interval_hours"] ?? "24",
     });
   }, [settingsQuery.data]);
 
@@ -208,6 +263,15 @@ export function SettingsPage() {
     const aiTimeout = toNumber(form.aiTimeoutSeconds);
     if (!Number.isFinite(aiTimeout) || aiTimeout <= 0 || aiTimeout > 300)
       return "AI 请求超时需在 0–300 秒之间";
+    const cacheMaxMb = toNumber(form.coverCacheMaxMb);
+    if (!Number.isFinite(cacheMaxMb) || cacheMaxMb < 1)
+      return "图片缓存上限需为不小于 1 的整数 MB";
+    const retentionDays = toNumber(form.taskRetentionDays);
+    if (!Number.isFinite(retentionDays) || retentionDays < 1)
+      return "任务记录保留天数需为不小于 1 的整数";
+    const maintenanceHours = toNumber(form.maintenanceIntervalHours);
+    if (!Number.isFinite(maintenanceHours) || maintenanceHours < 1)
+      return "维护间隔需为不小于 1 的整数小时";
     return null;
   };
 
@@ -243,6 +307,13 @@ export function SettingsPage() {
     "ai.api_key": form.aiApiKey.trim(),
     "ai.model": form.aiModel.trim(),
     "ai.timeout_seconds": form.aiTimeoutSeconds.trim(),
+    "ai.embedding_endpoint": form.aiEmbeddingEndpoint.trim(),
+    "ai.embedding_model": form.aiEmbeddingModel.trim(),
+    "ai.embedding_api_key": form.aiEmbeddingApiKey.trim(),
+    "maintenance.enabled": form.maintenanceEnabled,
+    "maintenance.cover_cache_max_mb": form.coverCacheMaxMb.trim(),
+    "maintenance.task_retention_days": form.taskRetentionDays.trim(),
+    "maintenance.interval_hours": form.maintenanceIntervalHours.trim(),
   });
 
   const handleSave = async (event: FormEvent) => {
@@ -392,6 +463,58 @@ export function SettingsPage() {
       setNewPassword("");
       setConfirmPassword("");
       toast("密码已修改，请牢记新密码", { tone: "success" });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleCreateToken = async () => {
+    const name = tokenName.trim();
+    if (!name) {
+      toast("请填写 Token 名称", { tone: "error" });
+      return;
+    }
+    try {
+      const created = await createToken.mutateAsync(name);
+      setCreatedToken(created);
+      toast("API Token 已创建，请立即复制保存（明文仅显示一次）", {
+        tone: "success",
+      });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleRevokeToken = async (tokenId: number) => {
+    if (!window.confirm("确定撤销该 API Token 吗？撤销后使用它的脚本将立即失效。")) {
+      return;
+    }
+    try {
+      await revokeToken.mutateAsync(tokenId);
+      if (createdToken?.id === tokenId) setCreatedToken(null);
+      toast("API Token 已撤销", { tone: "info" });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleCopyToken = async (token: string) => {
+    try {
+      await navigator.clipboard.writeText(token);
+      toast("Token 已复制", { tone: "success" });
+    } catch {
+      toast("复制失败，请手动选择复制", { tone: "error" });
+    }
+  };
+
+  const handleRunMaintenance = async () => {
+    try {
+      const result = await runMaintenance.mutateAsync(false);
+      setMaintenanceResult(result);
+      toast(
+        `维护完成：清理 ${result.pruned_images.removed} 个缓存文件，删除 ${result.deleted_tasks} 条旧任务记录`,
+        { tone: "success" },
+      );
     } catch (error) {
       toast(errorMessage(error), { tone: "error" });
     }
@@ -757,7 +880,7 @@ export function SettingsPage() {
 
           <SectionCard
             title="AI 大模型与视觉特征"
-            description="配置任意 OpenAI-compatible 接口用于 AI 口味报告与自然语言检索；未配置时自动使用本地降级。同时支持本地封面视觉向量索引。"
+            description="配置任意 OpenAI-compatible 接口用于 AI 口味报告、自然语言检索与外部多模态 Embedding；未配置时自动使用本地降级。同时支持封面视觉向量索引。"
           >
             <div className="grid gap-4 lg:grid-cols-2">
               <div>
@@ -817,7 +940,45 @@ export function SettingsPage() {
                   }
                 />
               </div>
+              <div>
+                <label className="label">多模态 Embedding Endpoint</label>
+                <input
+                  className="input font-mono text-xs"
+                  value={form.aiEmbeddingEndpoint}
+                  onChange={(event) =>
+                    update("aiEmbeddingEndpoint", event.target.value)
+                  }
+                  placeholder="https://api.example.com/v1/embeddings（留空使用本地 HSV/HOG）"
+                />
+              </div>
+              <div>
+                <label className="label">Embedding 模型名称</label>
+                <input
+                  className="input font-mono text-xs"
+                  value={form.aiEmbeddingModel}
+                  onChange={(event) =>
+                    update("aiEmbeddingModel", event.target.value)
+                  }
+                  placeholder="clip-vit-large / multimodal-embedding"
+                />
+              </div>
+              <div>
+                <label className="label">Embedding API Key（敏感项，接口以 *** 遮罩）</label>
+                <input
+                  className="input font-mono text-xs"
+                  type="password"
+                  autoComplete="off"
+                  value={form.aiEmbeddingApiKey}
+                  onChange={(event) =>
+                    update("aiEmbeddingApiKey", event.target.value)
+                  }
+                  placeholder="留空则回退使用上方 AI API Key"
+                />
+              </div>
             </div>
+            <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+              配置 Embedding Endpoint 后，封面视觉索引会优先调用外部多模态接口；单张失败会自动降级回本地 83 维特征。
+            </p>
 
             {aiResult && (
               <div
@@ -1044,6 +1205,136 @@ export function SettingsPage() {
             </p>
           </SectionCard>
 
+          <SectionCard
+            title="服务器自维护与存储监控"
+            description="监控 SQLite 数据库、封面缓存、样品图缓存与任务记录占用；超过阈值时按 LRU 自动清理旧图片。"
+          >
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <Database size={13} /> SQLite 数据库
+                </p>
+                <p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
+                  {formatBytes(storageStats.data?.database_bytes ?? 0)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <ImageIcon size={13} /> 封面缓存
+                </p>
+                <p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
+                  {formatBytes(storageStats.data?.cover_cache_bytes ?? 0)}
+                </p>
+                <p className="text-[10px] text-slate-400">
+                  {storageStats.data?.cover_cache_count ?? 0} 个文件
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <ImageIcon size={13} /> 剧照缓存
+                </p>
+                <p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
+                  {formatBytes(storageStats.data?.sample_cache_bytes ?? 0)}
+                </p>
+                <p className="text-[10px] text-slate-400">
+                  {storageStats.data?.sample_cache_count ?? 0} 个文件
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <Clock3 size={13} /> 任务记录
+                </p>
+                <p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
+                  {storageStats.data?.task_count ?? 0} 条
+                </p>
+              </div>
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/10">
+                <p className="flex items-center gap-1.5 text-[11px] text-indigo-600 dark:text-indigo-300">
+                  <HardDrive size={13} /> 合计占用
+                </p>
+                <p className="mt-1 text-lg font-bold text-indigo-700 dark:text-indigo-200">
+                  {formatBytes(storageStats.data?.total_bytes ?? 0)}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="label">图片缓存上限（MB）</label>
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  value={form.coverCacheMaxMb}
+                  onChange={(event) => update("coverCacheMaxMb", event.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label">任务记录保留（天）</label>
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  value={form.taskRetentionDays}
+                  onChange={(event) => update("taskRetentionDays", event.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label">定时维护间隔（小时）</label>
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  value={form.maintenanceIntervalHours}
+                  onChange={(event) =>
+                    update("maintenanceIntervalHours", event.target.value)
+                  }
+                />
+              </div>
+              <div className="flex items-end">
+                <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-indigo-500"
+                    checked={form.maintenanceEnabled}
+                    onChange={(event) =>
+                      update("maintenanceEnabled", event.target.checked)
+                    }
+                  />
+                  启用定时自维护
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={runMaintenance.isPending}
+                onClick={() => void handleRunMaintenance()}
+              >
+                {runMaintenance.isPending ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <HardDrive size={15} />
+                )}
+                立即执行清理
+              </button>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                按文件修改时间从旧到新淘汰封面与样品图，直至低于上限的 90%，并清理超期任务记录。
+              </span>
+            </div>
+
+            {maintenanceResult && (
+              <div className="mt-3 rounded-xl border border-emerald-300/60 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                清理 {maintenanceResult.pruned_images.removed} 个文件（
+                {formatBytes(maintenanceResult.pruned_images.removed_bytes)}），删除{" "}
+                {maintenanceResult.deleted_tasks} 条旧任务记录；剩余缓存{" "}
+                {formatBytes(maintenanceResult.pruned_images.remaining_bytes)}。
+              </div>
+            )}
+          </SectionCard>
+
           <div className="flex justify-end">
             <button type="submit" className="btn-primary" disabled={save.isPending}>
               {save.isPending ? (
@@ -1117,6 +1408,158 @@ export function SettingsPage() {
             </button>
           </div>
         </form>
+      </SectionCard>
+
+      <SectionCard
+        title="API Token 管理"
+        description="用于油猴脚本直推与外部自动化；Token 仅以 SHA-256 哈希入库，明文只在创建时显示一次。"
+        className="mt-5"
+      >
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-[220px] flex-1">
+            <label className="label">新 Token 名称</label>
+            <input
+              className="input text-sm"
+              value={tokenName}
+              maxLength={64}
+              onChange={(event) => setTokenName(event.target.value)}
+              placeholder="MissAV 油猴脚本"
+            />
+          </div>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={createToken.isPending}
+            onClick={() => void handleCreateToken()}
+          >
+            {createToken.isPending ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <Plus size={15} />
+            )}
+            创建 Token
+          </button>
+        </div>
+
+        {createdToken && (
+          <div className="mt-3 rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <p className="mb-1.5 font-semibold">
+              新 Token 已生成，请立即复制保存（关闭后无法再次查看明文）：
+            </p>
+            <div className="flex items-center gap-2">
+              <code className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-white/80 px-2 py-1.5 font-mono text-[11px] dark:bg-slate-900/60">
+                {createdToken.token}
+              </code>
+              <button
+                type="button"
+                className="btn-secondary shrink-0 py-1 text-xs"
+                onClick={() => void handleCopyToken(createdToken.token)}
+              >
+                <Copy size={13} />
+                复制
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4 space-y-2">
+          {tokensQuery.isLoading ? (
+            <p className="text-xs text-slate-400">加载 Token 列表…</p>
+          ) : (tokensQuery.data?.length ?? 0) === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-400 dark:border-slate-700">
+              暂无有效 API Token
+            </p>
+          ) : (
+            tokensQuery.data?.map((token) => (
+              <div
+                key={token.id}
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700"
+              >
+                <KeyRound size={14} className="text-indigo-500" />
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  {token.name}
+                </span>
+                <span className="font-mono text-slate-500 dark:text-slate-400">
+                  {token.token_prefix}…
+                </span>
+                <span className="badge bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  {token.scopes}
+                </span>
+                <span className="text-[10px] text-slate-400">
+                  创建 {formatDateTime(token.created_at)}
+                  {token.last_used_at
+                    ? ` · 最近使用 ${formatDateTime(token.last_used_at)}`
+                    : " · 尚未使用"}
+                </span>
+                <button
+                  type="button"
+                  className="ml-auto rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-500"
+                  title="撤销 Token"
+                  disabled={revokeToken.isPending}
+                  onClick={() => void handleRevokeToken(token.id)}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        title="近期登录审计"
+        description="记录每次登录尝试的 IP、用户名与结果；连续失败超过 5 次将触发 15 分钟限流。"
+        className="mt-5"
+      >
+        {loginHistory.isLoading ? (
+          <p className="text-xs text-slate-400">加载登录记录…</p>
+        ) : (loginHistory.data?.length ?? 0) === 0 ? (
+          <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-400 dark:border-slate-700">
+            暂无登录记录
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="text-[11px] uppercase tracking-wide text-slate-400">
+                <tr>
+                  <th className="px-2 py-1.5 font-medium">时间</th>
+                  <th className="px-2 py-1.5 font-medium">IP</th>
+                  <th className="px-2 py-1.5 font-medium">用户名</th>
+                  <th className="px-2 py-1.5 font-medium">结果</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loginHistory.data?.map((attempt) => (
+                  <tr
+                    key={attempt.id}
+                    className="border-t border-slate-100 dark:border-slate-800"
+                  >
+                    <td className="whitespace-nowrap px-2 py-1.5 text-slate-500 dark:text-slate-400">
+                      {formatDateTime(attempt.created_at)}
+                    </td>
+                    <td className="px-2 py-1.5 font-mono text-slate-600 dark:text-slate-300">
+                      {attempt.ip}
+                    </td>
+                    <td className="px-2 py-1.5 text-slate-600 dark:text-slate-300">
+                      {attempt.username}
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <span
+                        className={`badge ${
+                          attempt.success
+                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                        }`}
+                      >
+                        {attempt.success ? "成功" : "失败"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </SectionCard>
     </div>
   );

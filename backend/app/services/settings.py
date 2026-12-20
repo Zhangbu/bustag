@@ -56,6 +56,17 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "ai.model": "",
     "ai.timeout_seconds": "45",
     "ai.embedding_endpoint": "",
+    "ai.embedding_model": "",
+    "ai.embedding_api_key": "",
+    "maintenance.enabled": "true",
+    "maintenance.cover_cache_max_mb": "2048",
+    "maintenance.task_retention_days": "30",
+    "maintenance.interval_hours": "24",
+    "ml.use_visual_features": "true",
+    "ml.use_external_tags": "true",
+    "ml.use_skip_feedback": "true",
+    "ml.skip_negative_threshold": "2",
+    "ml.skip_negative_weight": "0.35",
 }
 
 SENSITIVE_KEYS = frozenset(
@@ -67,6 +78,7 @@ SENSITIVE_KEYS = frozenset(
         "notify.bark_url",
         "notify.wecom_url",
         "ai.api_key",
+        "ai.embedding_api_key",
     }
 )
 MASKED_VALUE = "***"

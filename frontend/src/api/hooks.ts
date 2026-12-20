@@ -19,6 +19,7 @@ import {
   settingsApi,
   statsApi,
   subscriptionsApi,
+  systemApi,
   tasksApi,
 } from "./endpoints";
 import type {
@@ -68,6 +69,9 @@ export const queryKeys = {
     ["external", "activities", params] as const,
   externalAnalytics: ["external", "analytics"] as const,
   aiReports: ["ai", "reports"] as const,
+  apiTokens: ["auth", "tokens"] as const,
+  loginHistory: (limit: number) => ["auth", "login-history", limit] as const,
+  storageStats: ["system", "storage"] as const,
 };
 
 export function useMe() {
@@ -730,6 +734,23 @@ export function useClearExternalActivities() {
   });
 }
 
+export function useEnrichExternalTags() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: externalApi.enrichExternalTags,
+    onSuccess: async () => {
+      await invalidateExternal(client);
+      await client.invalidateQueries({ queryKey: ["items"] });
+    },
+  });
+}
+
+export function useSkipItem() {
+  return useMutation({
+    mutationFn: (itemId: number) => itemsApi.skipItem(itemId),
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* AI reports, NL search and visual index                               */
 /* ------------------------------------------------------------------ */
@@ -792,6 +813,66 @@ export function useVisualIndex() {
     mutationFn: mlApi.visualIndex,
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ["tasks"] });
+    },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* v1.3 Track 1: API tokens, login audit, userscript, maintenance      */
+/* ------------------------------------------------------------------ */
+
+export function useApiTokens() {
+  return useQuery({ queryKey: queryKeys.apiTokens, queryFn: authApi.tokens });
+}
+
+export function useCreateApiToken() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => authApi.createToken(name),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.apiTokens });
+    },
+  });
+}
+
+export function useRevokeApiToken() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (tokenId: number) => authApi.revokeToken(tokenId),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.apiTokens });
+    },
+  });
+}
+
+export function useLoginHistory(limit = 30, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.loginHistory(limit),
+    queryFn: () => authApi.loginHistory(limit),
+    enabled,
+  });
+}
+
+export function useGenerateUserscript() {
+  return useMutation({
+    mutationFn: (platform: "missav" | "pornhub") => externalApi.userscript(platform),
+  });
+}
+
+export function useStorageStats(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.storageStats,
+    queryFn: systemApi.storage,
+    enabled,
+  });
+}
+
+export function useRunMaintenance() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (vacuum: boolean = false) => systemApi.maintenance(vacuum),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.storageStats });
     },
   });
 }

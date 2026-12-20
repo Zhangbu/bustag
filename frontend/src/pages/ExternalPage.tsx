@@ -9,6 +9,7 @@ import {
   FileUp,
   Globe2,
   History,
+  KeyRound,
   Loader2,
   RefreshCw,
   Trash2,
@@ -34,15 +35,19 @@ import {
 import {
   useClearExternalActivities,
   useConvertExternalRatings,
+  useCreateApiToken,
   useCrawlMissingExternal,
   useDeleteExternalActivity,
+  useEnrichExternalTags,
   useExternalActivities,
   useExternalAnalytics,
   useExternalSync,
+  useGenerateUserscript,
   useImportExternalFile,
 } from "../api/hooks";
 import type {
   ConvertRatingsResponse,
+  EnrichTagsResponse,
   ExternalActivityType,
   ExternalImportResponse,
   ExternalPlatform,
@@ -113,9 +118,12 @@ export function ExternalPage() {
   const importFile = useImportExternalFile();
   const sync = useExternalSync();
   const convertRatings = useConvertExternalRatings();
+  const enrichTags = useEnrichExternalTags();
   const crawlMissing = useCrawlMissingExternal();
   const deleteActivity = useDeleteExternalActivity();
   const clearActivities = useClearExternalActivities();
+  const createToken = useCreateApiToken();
+  const generateUserscript = useGenerateUserscript();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [importType, setImportType] = useState<ExternalActivityType>("watch");
@@ -136,6 +144,7 @@ export function ExternalPage() {
   const [favoriteStrength, setFavoriteStrength] = useState("2");
   const [overwriteExisting, setOverwriteExisting] = useState(false);
   const [convertResult, setConvertResult] = useState<ConvertRatingsResponse | null>(null);
+  const [enrichResult, setEnrichResult] = useState<EnrichTagsResponse | null>(null);
 
   const [filterPlatform, setFilterPlatform] = useState("");
   const [filterType, setFilterType] = useState("");
@@ -143,6 +152,12 @@ export function ExternalPage() {
   const [filterQ, setFilterQ] = useState("");
   const [page, setPage] = useState(1);
   const [crawlMessage, setCrawlMessage] = useState<string | null>(null);
+
+  const [scriptPlatform, setScriptPlatform] = useState<"missav" | "pornhub">("missav");
+  const [scriptToken, setScriptToken] = useState<string | null>(null);
+  const [scriptTokenPrefix, setScriptTokenPrefix] = useState<string | null>(null);
+  const [scriptText, setScriptText] = useState("");
+  const [scriptCopied, setScriptCopied] = useState(false);
 
   const activityParams = useMemo(
     () => ({
@@ -234,6 +249,56 @@ export function ExternalPage() {
     }
   };
 
+  const generateScript = async (
+    platform: "missav" | "pornhub",
+    existingToken: string | null,
+  ) => {
+    try {
+      let token = existingToken;
+      if (!token) {
+        const created = await createToken.mutateAsync(
+          `油猴脚本直推 (${platform === "missav" ? "MissAV" : "Pornhub"})`,
+        );
+        token = created.token;
+        setScriptToken(created.token);
+        setScriptTokenPrefix(created.token_prefix);
+      }
+      const template = await generateUserscript.mutateAsync(platform);
+      const rendered = template.script
+        .split(template.origin_placeholder)
+        .join(window.location.origin)
+        .split(template.token_placeholder)
+        .join(token);
+      setScriptText(rendered);
+      setScriptCopied(false);
+      toast("油猴脚本已生成，复制后粘贴到 Tampermonkey 即可使用", {
+        tone: "success",
+      });
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleScriptPlatformChange = (next: "missav" | "pornhub") => {
+    setScriptPlatform(next);
+    setScriptText("");
+    if (scriptToken) {
+      void generateScript(next, scriptToken);
+    }
+  };
+
+  const handleCopyScript = async () => {
+    if (!scriptText) return;
+    try {
+      await navigator.clipboard.writeText(scriptText);
+      setScriptCopied(true);
+      toast("油猴脚本已复制到剪贴板", { tone: "success" });
+      window.setTimeout(() => setScriptCopied(false), 2000);
+    } catch {
+      toast("复制失败，请手动选择脚本内容复制", { tone: "error" });
+    }
+  };
+
   const handleSync = async (event: FormEvent) => {
     event.preventDefault();
     if (!syncUrl.trim()) {
@@ -278,6 +343,21 @@ export function ExternalPage() {
           ? `预览：可转化 ${result.candidate_count} 部作品`
           : `已成功转化 ${result.converted} 部作品为喜欢`,
         { tone: "success" },
+      );
+    } catch (error) {
+      toast(errorMessage(error), { tone: "error" });
+    }
+  };
+
+  const handleEnrichTags = async () => {
+    try {
+      const result = await enrichTags.mutateAsync();
+      setEnrichResult(result);
+      toast(
+        result.tags_added > 0
+          ? `已同步 ${result.items_updated} 部作品，新增 ${result.tags_added} 个外部标签`
+          : "站内作品的外部标签已是最新",
+        { tone: result.tags_added > 0 ? "success" : "info" },
       );
     } catch (error) {
       toast(errorMessage(error), { tone: "error" });
@@ -590,6 +670,73 @@ export function ExternalPage() {
         </SectionCard>
       </div>
 
+      <SectionCard
+        title="油猴脚本一键直推"
+        description="在 MissAV / Pornhub 页面安装 Tampermonkey 脚本：仅读取你当前浏览页面的 DOM 并在 localStorage 累积，点击悬浮按钮通过 GM_xmlhttpRequest 直接推送到本实例，不包含任何自动翻页或验证码绕过逻辑。"
+        className="mb-5"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+            {(["missav", "pornhub"] as const).map((platform) => (
+              <button
+                key={platform}
+                type="button"
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  scriptPlatform === platform
+                    ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
+                    : "text-slate-500 dark:text-slate-400"
+                }`}
+                onClick={() => handleScriptPlatformChange(platform)}
+              >
+                {platform === "missav" ? "MissAV" : "Pornhub"}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="btn-primary py-1.5 text-xs"
+            disabled={createToken.isPending || generateUserscript.isPending}
+            onClick={() => void generateScript(scriptPlatform, scriptToken)}
+          >
+            {createToken.isPending || generateUserscript.isPending ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <KeyRound size={14} />
+            )}
+            {scriptToken ? "重新生成脚本" : "一键创建 Token 并生成脚本"}
+          </button>
+          {scriptTokenPrefix && (
+            <span className="badge bg-emerald-500/10 font-mono text-emerald-700 dark:text-emerald-300">
+              Token 前缀 {scriptTokenPrefix}…
+            </span>
+          )}
+          <button
+            type="button"
+            className="btn-secondary py-1.5 text-xs"
+            disabled={!scriptText}
+            onClick={() => void handleCopyScript()}
+          >
+            {scriptCopied ? <CheckCircle2 size={14} /> : <Copy size={14} />}
+            {scriptCopied ? "已复制" : "一键复制脚本"}
+          </button>
+        </div>
+
+        {scriptText ? (
+          <pre className="mt-4 max-h-72 overflow-auto rounded-xl bg-slate-950 p-3 font-mono text-[10px] leading-4 text-slate-200">
+            {scriptText}
+          </pre>
+        ) : (
+          <p className="mt-4 rounded-xl border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400 dark:border-slate-700">
+            选择平台后点击「一键创建 Token 并生成脚本」，脚本会自动注入当前访问地址与 API Token。
+          </p>
+        )}
+
+        <div className="mt-4 rounded-xl border border-indigo-200/60 bg-indigo-50 p-3 text-[11px] leading-5 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+          <AlertTriangle size={13} className="mr-1 inline" />
+          合规提示：脚本只采集你当前正在浏览的页面内容，不会在后台强行翻页、不绕过验证码或 Cloudflare。请仅用于推送你有权访问的个人观看/收藏数据。
+        </div>
+      </SectionCard>
+
       <div className="mb-5 grid gap-5 xl:grid-cols-2">
         <SectionCard
           title="平台分布"
@@ -861,6 +1008,36 @@ export function ExternalPage() {
                 ))}
               </div>
             )}
+          </div>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="同步外部标签到站内作品"
+        description="把已匹配作品的外部平台标签（平台、收藏信号与中文字幕/无码等清洗标签）批量写入站内 external 标签，方便搜索与筛选；重复执行会自动去重。"
+        className="mb-5"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className="btn-secondary py-1.5 text-xs"
+            disabled={enrichTags.isPending}
+            onClick={() => void handleEnrichTags()}
+          >
+            {enrichTags.isPending ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <Wand2 size={14} />
+            )}
+            同步外部标签到站内作品
+          </button>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            仅处理已匹配站内作品的外部记录，不会修改已有站内标签。
+          </span>
+        </div>
+        {enrichResult && (
+          <div className="mt-3 rounded-xl border border-emerald-300/60 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+            已更新 {enrichResult.items_updated} 部作品，新增 {enrichResult.tags_added} 个标签关联。
           </div>
         )}
       </SectionCard>

@@ -57,6 +57,14 @@ class ExternalSyncResponse(ExternalImportResponse):
     parsed: int = 0
 
 
+class UserscriptResponse(BaseModel):
+    platform: str
+    filename: str
+    script: str
+    origin_placeholder: str = "__BUSTAG_ORIGIN__"
+    token_placeholder: str = "__BUSTAG_TOKEN__"
+
+
 class ConvertRatingsRequest(BaseModel):
     dry_run: bool = True
     include_favorites: bool = True
@@ -98,6 +106,11 @@ class CrawlMissingResponse(BaseModel):
 class DeleteActivitiesResponse(BaseModel):
     deleted: int = 0
     message: str = "External activities deleted"
+
+
+class EnrichTagsResponse(BaseModel):
+    items_updated: int = 0
+    tags_added: int = 0
 
 
 class PlatformBreakdown(BaseModel):
@@ -145,6 +158,7 @@ __all__ = [
     "ConvertRatingsResponse",
     "CrawlMissingResponse",
     "DeleteActivitiesResponse",
+    "EnrichTagsResponse",
     "ExternalActivityListResponse",
     "ExternalActivityRead",
     "ExternalActivityType",

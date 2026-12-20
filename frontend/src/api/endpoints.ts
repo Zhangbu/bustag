@@ -1,6 +1,8 @@
 import { api, downloadFile, qs } from "./client";
 import type {
   AIReportListResponse,
+  ApiTokenCreated,
+  ApiTokenRead,
   AIReportRead,
   AITestResponse,
   AppSettings,
@@ -13,6 +15,7 @@ import type {
   CrawlJobResponse,
   CrawlMissingResponse,
   DeleteActivitiesResponse,
+  EnrichTagsResponse,
   ExternalActivityListResponse,
   ExternalActivityType,
   ExternalAnalyticsResponse,
@@ -23,8 +26,10 @@ import type {
   ImportFanhaosResponse,
   ItemDetail,
   ItemNoteRead,
+  LoginAttemptRead,
   LoginResponse,
   LocalListResponse,
+  MaintenanceResult,
   MessageResponse,
   MirrorTestResponse,
   MLJobResponse,
@@ -45,6 +50,8 @@ import type {
   RuleCreate,
   SimilarItemsResponse,
   SimilarityMode,
+  SkipResponse,
+  StorageStats,
   SubscriptionCreate,
   SubscriptionFeedResponse,
   SubscriptionMarkReadResponse,
@@ -54,6 +61,7 @@ import type {
   TaskJob,
   TaskListResponse,
   User,
+  UserscriptResponse,
 } from "./types";
 
 export interface RecommendationParams {
@@ -112,6 +120,16 @@ export const authApi = {
       method: "POST",
       body: { old_password, new_password },
     }),
+  tokens: () => api<ApiTokenRead[]>("/auth/tokens"),
+  createToken: (name: string) =>
+    api<ApiTokenCreated>("/auth/tokens", {
+      method: "POST",
+      body: { name },
+    }),
+  revokeToken: (tokenId: number) =>
+    api<MessageResponse>(`/auth/tokens/${tokenId}`, { method: "DELETE" }),
+  loginHistory: (limit = 30) =>
+    api<LoginAttemptRead[]>(`/auth/login-history${qs({ limit })}`),
 };
 
 export const itemsApi = {
@@ -130,6 +148,8 @@ export const itemsApi = {
       method: "PUT",
       body: { note, custom_tags: customTags },
     }),
+  skipItem: (itemId: number) =>
+    api<SkipResponse>(`/items/${itemId}/skip`, { method: "POST" }),
 };
 
 export const ratingsApi = {
@@ -251,6 +271,10 @@ export const externalApi = {
       `/external/activities${qs({ platform })}`,
       { method: "DELETE" },
     ),
+  userscript: (platform: "missav" | "pornhub") =>
+    api<UserscriptResponse>(`/external/userscript${qs({ platform })}`),
+  enrichExternalTags: () =>
+    api<EnrichTagsResponse>("/external/enrich-tags", { method: "POST" }),
 };
 
 export const aiApi = {
@@ -382,4 +406,13 @@ export const localApi = {
   },
   play: (localId: number) =>
     api<PlaybackResponse>(`/local/${localId}/play`, { method: "POST" }),
+};
+
+export const systemApi = {
+  storage: () => api<StorageStats>("/system/storage"),
+  maintenance: (vacuum = false) =>
+    api<MaintenanceResult>("/system/maintenance", {
+      method: "POST",
+      body: { vacuum },
+    }),
 };

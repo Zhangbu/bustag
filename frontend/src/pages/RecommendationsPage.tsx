@@ -5,6 +5,7 @@ import {
   Check,
   Layers,
   RefreshCw,
+  SkipForward,
   Sparkles,
   X,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import {
   useCorrectRecommendation,
   useOverview,
   useRecommendations,
+  useSkipItem,
   useUndoRating,
 } from "../api/hooks";
 import type { ItemRead } from "../api/types";
@@ -36,6 +38,7 @@ export function RecommendationsPage() {
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const [pendingIds, setPendingIds] = useState<Set<number>>(new Set());
   const correct = useCorrectRecommendation();
+  const skip = useSkipItem();
   const undo = useUndoRating();
   const toast = useToast();
   const overview = useOverview();
@@ -77,6 +80,29 @@ export function RecommendationsPage() {
           },
         },
       });
+    } catch (error) {
+      setHidden((current) => {
+        const next = new Set(current);
+        next.delete(item.id);
+        return next;
+      });
+      toast(errorMessage(error), { tone: "error" });
+    } finally {
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
+    }
+  };
+
+  const handleSkip = async (item: ItemRead) => {
+    if (pendingIds.has(item.id)) return;
+    setPendingIds((prev) => new Set(prev).add(item.id));
+    setHidden((current) => new Set(current).add(item.id));
+    try {
+      await skip.mutateAsync(item.id);
+      toast("已跳过，将作为弱负反馈参与后续训练", { tone: "info" });
     } catch (error) {
       setHidden((current) => {
         const next = new Set(current);
@@ -247,7 +273,7 @@ export function RecommendationsPage() {
                 key={item.id}
                 item={item}
                 actions={
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"
                       className="btn-success py-1.5"
@@ -265,6 +291,15 @@ export function RecommendationsPage() {
                     >
                       <X size={14} />
                       错误
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary py-1.5"
+                      disabled={pendingIds.has(item.id)}
+                      onClick={() => void handleSkip(item)}
+                    >
+                      <SkipForward size={14} />
+                      跳过
                     </button>
                   </div>
                 }
