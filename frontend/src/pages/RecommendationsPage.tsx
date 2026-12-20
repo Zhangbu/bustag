@@ -34,6 +34,7 @@ export function RecommendationsPage() {
   const [sort, setSort] = useState<"score" | "id">("score");
   const [page, setPage] = useState(1);
   const [hidden, setHidden] = useState<Set<number>>(new Set());
+  const [pendingIds, setPendingIds] = useState<Set<number>>(new Set());
   const correct = useCorrectRecommendation();
   const undo = useUndoRating();
   const toast = useToast();
@@ -52,9 +53,11 @@ export function RecommendationsPage() {
   const items = (query.data?.items ?? []).filter((item) => !hidden.has(item.id));
 
   const handleCorrect = async (item: ItemRead, isCorrect: boolean) => {
+    if (pendingIds.has(item.id)) return;
+    setPendingIds((prev) => new Set(prev).add(item.id));
+    setHidden((current) => new Set(current).add(item.id));
     try {
       await correct.mutateAsync({ itemId: item.id, isCorrect });
-      setHidden((current) => new Set(current).add(item.id));
       toast(isCorrect ? "已接受推荐并标记为喜欢" : "已标记为错误", {
         tone: "success",
         action: {
@@ -75,7 +78,18 @@ export function RecommendationsPage() {
         },
       });
     } catch (error) {
+      setHidden((current) => {
+        const next = new Set(current);
+        next.delete(item.id);
+        return next;
+      });
       toast(errorMessage(error), { tone: "error" });
+    } finally {
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
     }
   };
 
@@ -237,7 +251,7 @@ export function RecommendationsPage() {
                     <button
                       type="button"
                       className="btn-success py-1.5"
-                      disabled={correct.isPending}
+                      disabled={pendingIds.has(item.id)}
                       onClick={() => void handleCorrect(item, true)}
                     >
                       <Check size={14} />
@@ -246,7 +260,7 @@ export function RecommendationsPage() {
                     <button
                       type="button"
                       className="btn-danger py-1.5"
-                      disabled={correct.isPending}
+                      disabled={pendingIds.has(item.id)}
                       onClick={() => void handleCorrect(item, false)}
                     >
                       <X size={14} />

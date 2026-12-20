@@ -33,6 +33,7 @@ export function TaggingPage() {
   const [sort, setSort] = useState<Sort>("uncertain");
   const [page, setPage] = useState(1);
   const [removed, setRemoved] = useState<Set<number>>(new Set());
+  const [pendingIds, setPendingIds] = useState<Set<number>>(new Set());
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const undoRef = useRef<UndoEntry[]>([]);
   const [preview, setPreview] = useState<ItemRead | null>(null);
@@ -110,26 +111,37 @@ export function TaggingPage() {
 
   const handleRate = async (item: ItemRead, value: 0 | 1, force = false) => {
     if (!force && Date.now() < suppressClickUntilRef.current) return;
-    if (rate.isPending) return;
+    if (pendingIds.has(item.id)) return;
     const previous =
       item.rate && item.rate.rate_type === 1 ? (item.rate.rate_value as 0 | 1) : null;
+    setPendingIds((prev) => new Set(prev).add(item.id));
+    setRemoved((currentSet) => new Set(currentSet).add(item.id));
+    resetDrag();
     try {
       await rate.mutateAsync({ itemId: item.id, value });
-      setRemoved((currentSet) => new Set(currentSet).add(item.id));
       pushUndo({ itemId: item.id, previous });
       toast(value === 1 ? "已标记为喜欢" : "已标记为不喜欢", {
         tone: "success",
         action: { label: "撤销", onClick: handleUndo },
       });
     } catch (error) {
+      setRemoved((currentSet) => {
+        const next = new Set(currentSet);
+        next.delete(item.id);
+        return next;
+      });
       toast(errorMessage(error), { tone: "error" });
     } finally {
-      resetDrag();
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
     }
   };
 
   const onTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
-    if (rate.isPending) return;
+    if (current && pendingIds.has(current.id)) return;
     const touch = event.touches[0];
     touchRef.current = { startX: touch.clientX, startY: touch.clientY, axis: null };
     dragRef.current = 0;
@@ -365,7 +377,7 @@ export function TaggingPage() {
                         <button
                           type="button"
                           className="btn-success py-2"
-                          disabled={rate.isPending}
+                          disabled={pendingIds.has(item.id)}
                           onClick={() => void handleRate(item, 1)}
                         >
                           <ThumbsUp size={15} />
@@ -374,7 +386,7 @@ export function TaggingPage() {
                         <button
                           type="button"
                           className="btn-danger py-2"
-                          disabled={rate.isPending}
+                          disabled={pendingIds.has(item.id)}
                           onClick={() => void handleRate(item, 0)}
                         >
                           <ThumbsDown size={15} />
