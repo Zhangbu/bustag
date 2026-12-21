@@ -160,10 +160,10 @@ export function FollowingPage() {
                 }
               />
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-indigo-500"
+                className="h-4 w-4 accent-amber-500"
                 checked={notify}
                 onChange={(event) => setNotify(event.target.checked)}
               />
@@ -195,7 +195,7 @@ export function FollowingPage() {
               {errorMessage(subscriptions.error)}
             </p>
           ) : subscriptionList.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-200 px-3 py-8 text-center text-sm text-slate-400 dark:border-slate-700">
+            <p className="rounded-xl border border-dashed border-zinc-200 px-3 py-8 text-center text-sm text-zinc-400 dark:border-white/[0.10]">
               还没有关注对象，先在左侧添加演员、系列、厂商或题材吧。
             </p>
           ) : (
@@ -203,18 +203,18 @@ export function FollowingPage() {
               {subscriptionList.map((subscription) => (
                 <div
                   key={subscription.id}
-                  className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700"
+                  className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 px-3 py-2 dark:border-white/[0.10]"
                 >
-                  <span className="badge bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                  <span className="badge bg-amber-500/10 text-amber-700 dark:text-amber-300">
                     {TARGET_LABELS[
                       subscription.target_type as SubscriptionTargetType
                     ] ?? subscription.target_type}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-800 dark:text-zinc-100">
                     {subscription.target_value}
                   </span>
                   {subscription.last_checked_at && (
-                    <span className="hidden text-[10px] text-slate-400 sm:inline">
+                    <span className="hidden text-[10px] text-zinc-400 sm:inline">
                       检查于 {formatDateTime(subscription.last_checked_at)}
                     </span>
                   )}
@@ -223,7 +223,7 @@ export function FollowingPage() {
                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
                       subscription.enabled
                         ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-                        : "border-slate-200 text-slate-400 dark:border-slate-700"
+                        : "border-zinc-200 text-zinc-400 dark:border-white/[0.10]"
                     }`}
                     disabled={updateSubscription.isPending}
                     onClick={() =>
@@ -240,8 +240,8 @@ export function FollowingPage() {
                     type="button"
                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
                       subscription.notify
-                        ? "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300"
-                        : "border-slate-200 text-slate-400 dark:border-slate-700"
+                        ? "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+                        : "border-zinc-200 text-zinc-400 dark:border-white/[0.10]"
                     }`}
                     title={subscription.notify ? "关闭推送" : "开启推送"}
                     disabled={updateSubscription.isPending}
@@ -262,7 +262,7 @@ export function FollowingPage() {
                   </button>
                   <button
                     type="button"
-                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-500"
+                    className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-rose-500/10 hover:text-rose-500"
                     title="取消关注"
                     disabled={deleteSubscription.isPending}
                     onClick={() =>
@@ -333,7 +333,7 @@ export function FollowingPage() {
           />
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
               {feedQuery.data?.items.map((item) => (
                 <ItemCard
                   key={item.id}
@@ -343,7 +343,7 @@ export function FollowingPage() {
                       {item.matched_subscriptions.map((label) => (
                         <span
                           key={label}
-                          className="badge bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+                          className="badge bg-amber-500/10 text-amber-700 dark:text-amber-300"
                         >
                           <Plus size={10} />
                           命中 {label}

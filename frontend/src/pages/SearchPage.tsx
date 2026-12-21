@@ -227,18 +227,18 @@ export function SearchPage() {
       />
 
       <form
-        className="card mb-5 space-y-3 border-indigo-200/70 p-4 dark:border-indigo-500/30"
+        className="card mb-5 space-y-3 border-amber-200/70 p-4 dark:border-amber-500/30"
         onSubmit={(event) => void submitNl(event)}
       >
         <div className="flex items-center gap-2">
-          <span className="rounded-xl bg-indigo-500/10 p-2 text-indigo-600 dark:text-indigo-300">
+          <span className="rounded-xl bg-amber-500/10 p-2 text-amber-600 dark:text-amber-300">
             <BrainCircuit size={17} />
           </span>
           <div>
-            <p className="text-sm font-semibold text-slate-900 dark:text-white">
+            <p className="text-sm font-semibold text-zinc-900 dark:text-white">
               AI 自然语言搜索
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
               例如：2024年之后片长120分钟以上的某演员高分推荐（未配置大模型时自动使用本地规则解析）
             </p>
           </div>
@@ -275,13 +275,13 @@ export function SearchPage() {
         </div>
 
         {nlResponse && (
-          <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-900/60">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="space-y-2 rounded-xl bg-zinc-50 p-3 dark:bg-[#121216]/60">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
               <span
                 className={`badge ${
                   nlResponse.provider === "llm"
-                    ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
-                    : "bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                    ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                    : "bg-zinc-200/70 text-zinc-600 dark:bg-[#1A1A20] dark:text-zinc-300"
                 }`}
               >
                 {nlResponse.provider === "llm" ? "LLM 解析" : "本地规则解析"}
@@ -290,14 +290,14 @@ export function SearchPage() {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {filterChips(nlResponse.parsed_filters).length === 0 ? (
-                <span className="badge bg-slate-200/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                <span className="badge bg-zinc-200/70 text-zinc-500 dark:bg-[#1A1A20] dark:text-zinc-400">
                   未解析出额外筛选条件
                 </span>
               ) : (
                 filterChips(nlResponse.parsed_filters).map((chip) => (
                   <span
                     key={chip.key}
-                    className="badge border border-indigo-300/50 bg-white px-2.5 py-1 text-indigo-700 dark:border-indigo-500/40 dark:bg-slate-900 dark:text-indigo-300"
+                    className="badge border border-amber-300/50 bg-white px-2.5 py-1 text-amber-700 dark:border-amber-500/40 dark:bg-[#121216] dark:text-amber-300"
                   >
                     {chip.label}
                   </span>
@@ -325,10 +325,10 @@ export function SearchPage() {
             />
           ) : (
             <>
-              <div className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+              <div className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
                 AI 检索命中 {nlResponse.total} 条结果
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {nlResponse.items.map((item) => (
                   <ItemCard key={item.id} item={item} />
                 ))}
@@ -424,7 +424,7 @@ export function SearchPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">
             当前共 {query.data?.total ?? 0} 条结果
           </div>
           <button type="submit" className="btn-primary">
@@ -435,8 +435,8 @@ export function SearchPage() {
       </form>
 
       {ruleTarget && (
-        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-300/50 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-500/30 dark:bg-indigo-500/10">
-          <span className="font-medium text-indigo-800 dark:text-indigo-200">
+        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+          <span className="font-medium text-amber-800 dark:text-amber-200">
             快速规则：{ruleTarget.label}
           </span>
           <button
@@ -476,7 +476,7 @@ export function SearchPage() {
         <EmptyState icon={Search} title="没有匹配的作品" description="尝试减少筛选条件或更换关键词。" />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {query.data?.items.map((item) => (
               <ItemCard key={item.id} item={item} />
             ))}

@@ -160,25 +160,25 @@ export function TasksPage() {
   };
 
   const renderDetail = (job: TaskJob) => (
-    <div className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/50">
+    <div className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-white/[0.07] dark:bg-[#09090B]/50">
       <div className="grid gap-2 sm:grid-cols-3">
         <div>
-          <p className="text-slate-400">创建时间</p>
-          <p className="text-slate-600 dark:text-slate-300">{formatDateTime(job.created_at)}</p>
+          <p className="text-zinc-400">创建时间</p>
+          <p className="text-zinc-600 dark:text-zinc-300">{formatDateTime(job.created_at)}</p>
         </div>
         <div>
-          <p className="text-slate-400">开始时间</p>
-          <p className="text-slate-600 dark:text-slate-300">{formatDateTime(job.started_at)}</p>
+          <p className="text-zinc-400">开始时间</p>
+          <p className="text-zinc-600 dark:text-zinc-300">{formatDateTime(job.started_at)}</p>
         </div>
         <div>
-          <p className="text-slate-400">结束时间</p>
-          <p className="text-slate-600 dark:text-slate-300">{formatDateTime(job.finished_at)}</p>
+          <p className="text-zinc-400">结束时间</p>
+          <p className="text-zinc-600 dark:text-zinc-300">{formatDateTime(job.finished_at)}</p>
         </div>
       </div>
       {job.message && (
         <div>
-          <p className="text-slate-400">最新消息</p>
-          <p className="mt-0.5 text-slate-600 dark:text-slate-300">{job.message}</p>
+          <p className="text-zinc-400">最新消息</p>
+          <p className="mt-0.5 text-zinc-600 dark:text-zinc-300">{job.message}</p>
         </div>
       )}
       {job.error && (
@@ -191,14 +191,14 @@ export function TasksPage() {
       )}
       {job.result_json && (
         <div>
-          <p className="text-slate-400">任务结果</p>
-          <pre className="mt-1 max-h-64 overflow-auto rounded-lg bg-slate-900 p-2 font-mono text-[11px] text-slate-200">
+          <p className="text-zinc-400">任务结果</p>
+          <pre className="mt-1 max-h-64 overflow-auto rounded-lg bg-zinc-900 p-2 font-mono text-[11px] text-zinc-200">
             {prettyJson(job.result_json)}
           </pre>
         </div>
       )}
       {!job.message && !job.error && !job.result_json && (
-        <p className="text-slate-400">暂无更多详情</p>
+        <p className="text-zinc-400">暂无更多详情</p>
       )}
     </div>
   );
@@ -227,7 +227,7 @@ export function TasksPage() {
           label="运行中"
           value={running}
           icon={Loader2}
-          accent="text-indigo-500"
+          accent="text-amber-500"
         />
         <StatCard label="等待中" value={pending} icon={Play} accent="text-amber-500" />
         <StatCard label="失败" value={failed} icon={Terminal} accent="text-rose-500" />
@@ -304,7 +304,7 @@ export function TasksPage() {
             onChange={(event) => setFanhaoText(event.target.value)}
           />
           <div className="mt-3 flex items-center justify-between gap-3">
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
               已识别 {fanhaos.length} 个番号
             </span>
             <button
@@ -340,15 +340,15 @@ export function TasksPage() {
                 </option>
               ))}
             </select>
-            <div className="flex flex-wrap rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+            <div className="flex flex-wrap rounded-xl bg-zinc-100 p-1 dark:bg-white/[0.04]">
               {STATUS_FILTERS.map(([value, label]) => (
                 <button
                   key={value}
                   type="button"
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                     status === value
-                      ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                      : "text-slate-500 dark:text-slate-400"
+                      ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                      : "text-zinc-500 dark:text-zinc-400"
                   }`}
                   onClick={() => setStatus(value)}
                 >
@@ -378,7 +378,7 @@ export function TasksPage() {
             description="提交爬取、训练或导入任务后，进度会显示在这里。"
           />
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-zinc-100 dark:divide-white/[0.07]">
             {tasks.map((job) => {
               const isOpen = expanded === job.id;
               return (
@@ -389,40 +389,40 @@ export function TasksPage() {
                     onClick={() => setExpanded(isOpen ? null : job.id)}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="font-mono text-[11px] text-slate-400">#{job.id}</span>
-                      <span className="text-sm font-medium text-slate-800 dark:text-slate-100">
+                      <span className="font-mono text-[11px] text-zinc-400">#{job.id}</span>
+                      <span className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
                         {jobTypeLabel(job.job_type)}
                       </span>
                       <span className={jobStatusClass(job.status)}>
                         {jobStatusLabel(job.status)}
                       </span>
                       {job.status === "running" && (
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-500" />
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
                       )}
                     </div>
 
                     <div className="flex items-center gap-3">
                       <div className="w-32 sm:w-44">
-                        <div className="mb-1 flex justify-between text-[10px] text-slate-400">
+                        <div className="mb-1 flex justify-between text-[10px] text-zinc-400">
                           <span>{jobProgress(job)}%</span>
                           <span>
                             {job.progress}/{job.total || "?"}
                           </span>
                         </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-[#1A1A20]">
                           <div
                             className={`h-full rounded-full transition-all ${
                               job.status === "failed"
                                 ? "bg-rose-500"
                                 : job.status === "completed"
                                   ? "bg-emerald-500"
-                                  : "bg-indigo-500"
+                                  : "bg-amber-500"
                             }`}
                             style={{ width: `${jobProgress(job)}%` }}
                           />
                         </div>
                       </div>
-                      <span className="hidden text-[11px] text-slate-400 md:inline">
+                      <span className="hidden text-[11px] text-zinc-400 md:inline">
                         {formatDateTime(job.created_at)}
                       </span>
                       {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}

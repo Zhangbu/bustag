@@ -14,13 +14,13 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-4 flex flex-col gap-2 sm:mb-5 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white sm:text-2xl">
           {title}
         </h1>
         {description && (
-          <p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 max-w-2xl text-sm text-zinc-500 dark:text-zinc-400">
             {description}
           </p>
         )}
@@ -32,8 +32,8 @@ export function PageHeader({
 
 export function Spinner({ label = "加载中…" }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-3 py-12 text-sm text-slate-500 dark:text-slate-400">
-      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-500 dark:border-slate-700 dark:border-t-indigo-400" />
+    <div className="flex items-center justify-center gap-3 py-12 text-sm text-zinc-500 dark:text-zinc-400">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-amber-500 dark:border-zinc-700 dark:border-t-amber-400" />
       {label}
     </div>
   );
@@ -53,14 +53,14 @@ export function EmptyState({
   return (
     <div className="card flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
       {Icon && (
-        <span className="rounded-2xl bg-slate-100 p-3 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+        <span className="rounded-2xl bg-amber-500/10 p-3 text-amber-500 dark:text-amber-400">
           <Icon size={22} />
         </span>
       )}
       <div>
-        <p className="font-semibold text-slate-800 dark:text-slate-100">{title}</p>
+        <p className="font-semibold text-zinc-800 dark:text-zinc-100">{title}</p>
         {description && (
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{description}</p>
         )}
       </div>
       {action}
@@ -73,7 +73,7 @@ export function StatCard({
   value,
   hint,
   icon: Icon,
-  accent = "text-indigo-500",
+  accent = "text-amber-500 dark:text-amber-400",
 }: {
   label: string;
   value: ReactNode;
@@ -84,14 +84,14 @@ export function StatCard({
   return (
     <div className="card flex items-start justify-between gap-3 p-4">
       <div className="min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
           {label}
         </p>
-        <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{value}</p>
-        {hint && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
+        <p className="mt-2 text-2xl font-bold text-zinc-900 dark:text-white">{value}</p>
+        {hint && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{hint}</p>}
       </div>
       {Icon && (
-        <span className={`rounded-xl bg-slate-100 p-2 dark:bg-slate-800 ${accent}`}>
+        <span className={`rounded-xl bg-zinc-100 p-2 dark:bg-white/[0.05] ${accent}`}>
           <Icon size={18} />
         </span>
       )}
@@ -114,9 +114,9 @@ export function ProgressBar({
       ? "bg-rose-500"
       : status === "completed"
         ? "bg-emerald-500"
-        : "bg-indigo-500";
+        : "bg-amber-500";
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-white/[0.07]">
       <div
         className={`h-full rounded-full transition-all duration-300 ${color}`}
         style={{ width: `${percent}%` }}
@@ -137,7 +137,7 @@ export function Pagination({
   onPage: (page: number) => void;
 }) {
   if (pages <= 1) {
-    return <p className="py-4 text-center text-xs text-slate-500">共 {total} 条</p>;
+    return <p className="py-4 text-center text-xs text-zinc-500">共 {total} 条</p>;
   }
   return (
     <div className="flex flex-wrap items-center justify-center gap-3 py-5 text-sm">
@@ -149,7 +149,7 @@ export function Pagination({
       >
         上一页
       </button>
-      <span className="text-slate-500 dark:text-slate-400">
+      <span className="text-zinc-500 dark:text-zinc-400">
         第 {page} / {pages} 页 · 共 {total} 条
       </span>
       <button
@@ -180,7 +180,7 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
@@ -191,7 +191,7 @@ export function Modal({
       >
         <div className="mb-3 flex items-start justify-between gap-4">
           {title ? (
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h2>
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">{title}</h2>
           ) : (
             <span />
           )}
@@ -224,10 +224,10 @@ export function SectionCard({
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             {title && (
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">{title}</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">{title}</h2>
             )}
             {description && (
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{description}</p>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{description}</p>
             )}
           </div>
           {actions}

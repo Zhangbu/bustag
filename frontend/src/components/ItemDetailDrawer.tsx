@@ -263,21 +263,27 @@ export function ItemDetailDrawer({
     }
   };
 
+  const sectionTitle =
+    "text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
+  const boxBorder = "rounded-2xl border border-black/[0.06] dark:border-white/[0.07]";
+  const softChip =
+    "badge bg-zinc-100 text-zinc-600 dark:bg-white/[0.05] dark:text-zinc-400";
+
   return (
     <>
       <div
-        className={`fixed inset-0 z-[74] bg-slate-950/55 backdrop-blur-sm transition-opacity ${
+        className={`fixed inset-0 z-[74] bg-black/60 backdrop-blur-sm transition-opacity ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
         onClick={onClose}
       />
       <aside
-        className={`fixed right-0 top-0 z-[75] flex h-full w-full max-w-2xl flex-col border-l border-slate-200 bg-white shadow-2xl transition-transform duration-300 dark:border-slate-800 dark:bg-slate-900 ${
+        className={`fixed right-0 top-0 z-[75] flex h-full w-full max-w-2xl flex-col border-l border-black/[0.06] bg-white shadow-2xl transition-transform duration-300 dark:border-white/[0.07] dark:bg-[#0E0E12] ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
         aria-hidden={!open}
       >
-        <header className="flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+        <header className="flex items-center gap-2 border-b border-black/[0.06] px-4 py-3 dark:border-white/[0.07]">
           {history.length > 0 && (
             <button
               type="button"
@@ -289,10 +295,10 @@ export function ItemDetailDrawer({
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+            <p className="truncate font-mono text-sm font-semibold text-zinc-900 dark:text-white">
               {item?.fanhao ?? "作品详情"}
             </p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
               {item?.title ?? "加载中…"}
             </p>
           </div>
@@ -310,88 +316,95 @@ export function ItemDetailDrawer({
             </div>
           ) : item ? (
             <div className="space-y-5">
-              <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
-                <button
-                  type="button"
-                  className="overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800"
-                  onClick={() => setLightbox(`/api/v1/media/cover/${encodeURIComponent(item.fanhao)}`)}
-                  title="查看大图"
-                >
+              <div className="relative -mx-4 -mt-4 overflow-hidden px-4 pb-4 pt-5">
+                <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-40">
                   <img
                     src={`/api/v1/media/cover/${encodeURIComponent(item.fanhao)}`}
-                    alt={item.fanhao}
-                    className={`aspect-[4/3] w-full object-cover ${blurClass}`}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-full w-full scale-110 object-cover blur-2xl saturate-150"
                   />
-                </button>
+                  <div className="absolute inset-0 bg-gradient-to-b from-[#09090B]/30 via-[#0E0E12]/70 to-[#0E0E12] dark:from-[#09090B]/30 dark:via-[#0E0E12]/70 dark:to-[#0E0E12]" />
+                </div>
 
-                <div className="min-w-0 space-y-2.5">
-                  <div className={blurClass}>
-                    <h2 className="text-base font-bold leading-snug text-slate-900 dark:text-white">
-                      {item.title}
-                    </h2>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      className="badge bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
-                      onClick={() => void copyFanhao(item.fanhao)}
-                    >
-                      {item.fanhao}
-                      <Copy size={11} />
-                    </button>
-                    {scorePercent !== null && (
-                      <span
-                        className={`badge ${
-                          scorePercent >= 50
-                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
-                            : "bg-rose-500/15 text-rose-600 dark:text-rose-300"
-                        }`}
+                <div className="relative grid gap-4 sm:grid-cols-[220px_1fr]">
+                  <button
+                    type="button"
+                    className="overflow-hidden rounded-xl bg-zinc-100 ring-1 ring-black/5 dark:bg-zinc-800 dark:ring-white/10"
+                    onClick={() => setLightbox(`/api/v1/media/cover/${encodeURIComponent(item.fanhao)}`)}
+                    title="查看大图"
+                  >
+                    <img
+                      src={`/api/v1/media/cover/${encodeURIComponent(item.fanhao)}`}
+                      alt={item.fanhao}
+                      className={`aspect-[4/3] w-full object-cover ${blurClass}`}
+                    />
+                  </button>
+
+                  <div className="min-w-0 space-y-2.5">
+                    <div className={blurClass}>
+                      <h2 className="text-base font-bold leading-snug text-zinc-900 dark:text-white">
+                        {item.title}
+                      </h2>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        className="badge bg-zinc-100 font-mono text-zinc-600 hover:bg-zinc-200 dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:bg-white/[0.1]"
+                        onClick={() => void copyFanhao(item.fanhao)}
                       >
-                        <Sparkles size={11} />
-                        匹配度 {scorePercent}%
-                      </span>
-                    )}
-                    {item.whitelisted && (
-                      <span className="badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-300">
-                        <ShieldCheck size={11} />
-                        白名单
-                      </span>
-                    )}
-                  </div>
+                        {item.fanhao}
+                        <Copy size={11} />
+                      </button>
+                      {scorePercent !== null && (
+                        <span
+                          className={`badge ${
+                            scorePercent >= 50
+                              ? "bg-emerald-500/15 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300"
+                              : "bg-rose-500/15 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300"
+                          }`}
+                        >
+                          <Sparkles size={11} />
+                          匹配度 {scorePercent}%
+                        </span>
+                      )}
+                      {item.whitelisted && (
+                        <span className="badge bg-emerald-500/10 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300">
+                          <ShieldCheck size={11} />
+                          白名单
+                        </span>
+                      )}
+                    </div>
 
-                  <div className="grid gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                    <span className="inline-flex items-center gap-1.5">
-                      <CalendarDays size={13} className="text-slate-400" />
-                      发行 {formatDate(item.release_date)}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock3 size={13} className="text-slate-400" />
-                      {item.length_minutes ? `${item.length_minutes} 分钟` : "片长未知"}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Tag size={13} className="text-slate-400" />
-                      系列 {item.series_prefix ?? "—"}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Film size={13} className="text-slate-400" />
-                      来源 {item.source_site} · 入库 {formatDateTime(item.add_date)}
-                    </span>
+                    <div className="grid gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                      <span className="inline-flex items-center gap-1.5">
+                        <CalendarDays size={13} className="text-zinc-400 dark:text-zinc-500" />
+                        发行 {formatDate(item.release_date)}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock3 size={13} className="text-zinc-400 dark:text-zinc-500" />
+                        {item.length_minutes ? `${item.length_minutes} 分钟` : "片长未知"}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Tag size={13} className="text-zinc-400 dark:text-zinc-500" />
+                        系列 {item.series_prefix ?? "—"}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Film size={13} className="text-zinc-400 dark:text-zinc-500" />
+                        来源 {item.source_site} · 入库 {formatDateTime(item.add_date)}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
 
               {Object.keys(item.tags).length > 0 && (
                 <section>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    标签
-                  </h3>
+                  <h3 className={`mb-2 ${sectionTitle}`}>标签</h3>
                   <div className={`flex flex-wrap gap-1 ${blurClass}`}>
                     {Object.entries(item.tags).flatMap(([type, values]) =>
                       values.map((value) => (
-                        <span
-                          key={`${type}:${value}`}
-                          className="badge bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                        >
+                        <span key={`${type}:${value}`} className={softChip}>
                           <span className="opacity-50">{type}</span>
                           {value}
                         </span>
@@ -401,7 +414,7 @@ export function ItemDetailDrawer({
                 </section>
               )}
 
-              <section className="space-y-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+              <section className={`space-y-3 ${boxBorder} bg-zinc-50/60 p-3 dark:bg-white/[0.02]`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -427,8 +440,8 @@ export function ItemDetailDrawer({
                     type="button"
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                       isStrong
-                        ? "border-amber-400 bg-amber-400/20 text-amber-700 dark:text-amber-300"
-                        : "border-slate-200 text-slate-600 hover:border-amber-400 hover:text-amber-600 dark:border-slate-700 dark:text-slate-300"
+                        ? "border-amber-400/60 bg-amber-500/15 text-amber-600 dark:text-amber-300"
+                        : "border-black/[0.08] text-zinc-600 hover:border-amber-400/50 hover:text-amber-600 dark:border-white/[0.1] dark:text-zinc-300 dark:hover:text-amber-400"
                     }`}
                     disabled={rate.isPending}
                     onClick={() => void handleStrong()}
@@ -461,14 +474,14 @@ export function ItemDetailDrawer({
                 </div>
 
                 <div>
-                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
                     <Bookmark size={12} />
                     收藏夹
                   </p>
                   {collections.isLoading ? (
-                    <p className="text-[11px] text-slate-400">加载收藏夹…</p>
+                    <p className="text-[11px] text-zinc-400">加载收藏夹…</p>
                   ) : (collections.data?.length ?? 0) === 0 ? (
-                    <p className="text-[11px] text-slate-400">暂无收藏夹</p>
+                    <p className="text-[11px] text-zinc-400">暂无收藏夹</p>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {collections.data?.map((collection) => {
@@ -481,8 +494,8 @@ export function ItemDetailDrawer({
                             type="button"
                             className={`badge border px-2.5 py-1 transition ${
                               active
-                                ? "border-indigo-400 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
-                                : "border-slate-200 text-slate-500 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-400"
+                                ? "border-amber-400/60 bg-amber-500/15 text-amber-600 dark:text-amber-300"
+                                : "border-black/[0.08] text-zinc-500 hover:border-amber-400/40 hover:text-amber-600 dark:border-white/[0.1] dark:text-zinc-400 dark:hover:text-amber-400"
                             }`}
                             onClick={() => void toggleCollection(collection)}
                           >
@@ -497,10 +510,8 @@ export function ItemDetailDrawer({
                 </div>
               </section>
 
-              <section className="space-y-2 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  私有备注与私有标签
-                </h3>
+              <section className={`space-y-2 ${boxBorder} p-3`}>
+                <h3 className={sectionTitle}>私有备注与私有标签</h3>
                 <textarea
                   className="input min-h-[72px] text-xs"
                   placeholder="记录只保存在本地的私人备注…"
@@ -518,7 +529,7 @@ export function ItemDetailDrawer({
                     {(item.custom_tags ?? []).map((tag) => (
                       <span
                         key={tag}
-                        className="badge bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                        className="badge bg-amber-500/10 text-amber-600 dark:text-amber-300"
                       >
                         {tag}
                       </span>
@@ -542,9 +553,7 @@ export function ItemDetailDrawer({
 
               {item.explain.length > 0 && (
                 <section>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    推荐解释
-                  </h3>
+                  <h3 className={`mb-2 ${sectionTitle}`}>推荐解释</h3>
                   <div className="space-y-1.5">
                     {item.explain.slice(0, 10).map((reason, index) => {
                       const width = Math.max(
@@ -554,18 +563,18 @@ export function ItemDetailDrawer({
                       return (
                         <div
                           key={`${reason.feature}-${index}`}
-                          className="rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-slate-800/60"
+                          className="rounded-lg bg-zinc-50 px-2.5 py-1.5 dark:bg-white/[0.03]"
                         >
                           <div className="flex items-center justify-between gap-3 text-[11px]">
-                            <span className="truncate text-slate-600 dark:text-slate-300">
+                            <span className="truncate text-zinc-600 dark:text-zinc-300">
                               {splitReason(reason).text}
                             </span>
-                            <span className="shrink-0 font-mono text-slate-500 dark:text-slate-400">
+                            <span className="shrink-0 font-mono text-zinc-500 dark:text-zinc-400">
                               {reason.weight >= 0 ? "+" : ""}
                               {reason.weight.toFixed(2)}
                             </span>
                           </div>
-                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-white/[0.07]">
                             <div
                               className={`h-full rounded-full ${weightTone(reason)}`}
                               style={{ width: `${width}%` }}
@@ -579,29 +588,26 @@ export function ItemDetailDrawer({
               )}
 
               <section>
-                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <h3 className={`mb-2 flex items-center gap-1.5 ${sectionTitle}`}>
                   <Magnet size={13} />
                   磁力链接 · {item.magnets.length}
                 </h3>
                 {item.magnets.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-xs text-slate-400 dark:border-slate-700">
+                  <p className="rounded-lg border border-dashed border-black/[0.08] px-3 py-4 text-xs text-zinc-400 dark:border-white/[0.1]">
                     暂无磁力链接
                   </p>
                 ) : (
                   <div className="space-y-1.5">
                     {item.magnets.map((magnet) => (
-                      <div
-                        key={magnet.id}
-                        className="rounded-xl border border-slate-200 p-2.5 dark:border-slate-700"
-                      >
+                      <div key={magnet.id} className={`${boxBorder} p-2.5`}>
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
+                            <p className="truncate text-xs font-medium text-zinc-700 dark:text-zinc-200">
                               {magnet.name}
                             </p>
                             <div className="mt-1 flex flex-wrap items-center gap-1">
                               {magnet.is_hd && (
-                                <span className="badge bg-indigo-500/10 text-indigo-600 dark:text-indigo-300">
+                                <span className="badge bg-amber-500/10 text-amber-600 dark:text-amber-300">
                                   HD
                                 </span>
                               )}
@@ -611,9 +617,7 @@ export function ItemDetailDrawer({
                                 </span>
                               )}
                               {magnet.size_text && (
-                                <span className="badge bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                                  {magnet.size_text}
-                                </span>
+                                <span className={softChip}>{magnet.size_text}</span>
                               )}
                             </div>
                           </div>
@@ -634,12 +638,12 @@ export function ItemDetailDrawer({
               </section>
 
               <section>
-                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <h3 className={`mb-2 flex items-center gap-1.5 ${sectionTitle}`}>
                   <Images size={13} />
                   样品图 · {item.sample_images.length}
                 </h3>
                 {item.sample_images.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-xs text-slate-400 dark:border-slate-700">
+                  <p className="rounded-lg border border-dashed border-black/[0.08] px-3 py-4 text-xs text-zinc-400 dark:border-white/[0.1]">
                     暂无样品图
                   </p>
                 ) : (
@@ -650,7 +654,7 @@ export function ItemDetailDrawer({
                         <button
                           key={`${item.fanhao}-${index}`}
                           type="button"
-                          className="overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800"
+                          className="overflow-hidden rounded-lg bg-zinc-100 ring-1 ring-black/5 dark:bg-zinc-800 dark:ring-white/10"
                           onClick={() => setLightbox(sampleSrc)}
                           title="查看大图"
                         >
@@ -669,19 +673,17 @@ export function ItemDetailDrawer({
 
               {Object.keys(item.meta).length > 0 && (
                 <section>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    附加信息
-                  </h3>
+                  <h3 className={`mb-2 ${sectionTitle}`}>附加信息</h3>
                   <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-[11px] sm:grid-cols-2">
                     {Object.entries(item.meta)
                       .slice(0, 16)
                       .map(([key, value]) => (
                         <div
                           key={key}
-                          className="flex items-start justify-between gap-2 border-b border-slate-100 py-1 dark:border-slate-800"
+                          className="flex items-start justify-between gap-2 border-b border-black/[0.05] py-1 dark:border-white/[0.06]"
                         >
-                          <dt className="shrink-0 text-slate-400">{key}</dt>
-                          <dd className="truncate text-right text-slate-600 dark:text-slate-300">
+                          <dt className="shrink-0 text-zinc-400">{key}</dt>
+                          <dd className="truncate text-right text-zinc-600 dark:text-zinc-300">
                             {metaValue(value)}
                           </dd>
                         </div>
@@ -692,19 +694,19 @@ export function ItemDetailDrawer({
 
               <section>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  <h3 className={`flex items-center gap-1.5 ${sectionTitle}`}>
                     <Sparkles size={13} />
                     相似作品
                   </h3>
-                  <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+                  <div className="flex rounded-xl bg-zinc-100 p-1 dark:bg-white/[0.05]">
                     {SIMILAR_MODES.map((option) => (
                       <button
                         key={option.value}
                         type="button"
                         className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
                           similarMode === option.value
-                            ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                            : "text-slate-500 dark:text-slate-400"
+                            ? "bg-white text-amber-600 shadow-sm dark:bg-white/[0.1] dark:text-amber-400"
+                            : "text-zinc-500 dark:text-zinc-400"
                         }`}
                         onClick={() => setSimilarMode(option.value)}
                       >
@@ -714,18 +716,18 @@ export function ItemDetailDrawer({
                   </div>
                 </div>
                 {similar.isLoading ? (
-                  <p className="text-xs text-slate-400">正在计算相似度…</p>
+                  <p className="text-xs text-zinc-400">正在计算相似度…</p>
                 ) : similar.isError ? (
                   <p className="text-xs text-rose-500">{errorMessage(similar.error)}</p>
                 ) : (similar.data?.items.length ?? 0) === 0 ? (
-                  <p className="text-xs text-slate-400">暂无相似作品</p>
+                  <p className="text-xs text-zinc-400">暂无相似作品</p>
                 ) : (
                   <div className="space-y-1.5">
                     {similar.data?.items.map((candidate: SimilarItem) => (
                       <button
                         key={candidate.id}
                         type="button"
-                        className="flex w-full items-center gap-2.5 rounded-xl border border-slate-200 p-2 text-left transition hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10"
+                        className="flex w-full items-center gap-2.5 rounded-xl border border-black/[0.06] p-2 text-left transition hover:border-amber-500/40 hover:bg-amber-500/[0.05] dark:border-white/[0.07]"
                         onClick={() => navigateTo(candidate.id)}
                       >
                         <img
@@ -735,17 +737,17 @@ export function ItemDetailDrawer({
                           className={`h-12 w-16 shrink-0 rounded-lg object-cover ${blurClass}`}
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          <p className="truncate font-mono text-xs font-semibold text-zinc-700 dark:text-zinc-200">
                             {candidate.fanhao}
                           </p>
-                          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                             {candidate.title}
                           </p>
                         </div>
-                        <span className="badge shrink-0 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300">
+                        <span className="badge shrink-0 bg-amber-500/10 text-amber-600 dark:text-amber-300">
                           {formatPercent(candidate.similarity, 0)}
                         </span>
-                        <ChevronRight size={14} className="shrink-0 text-slate-400" />
+                        <ChevronRight size={14} className="shrink-0 text-zinc-400" />
                       </button>
                     ))}
                   </div>

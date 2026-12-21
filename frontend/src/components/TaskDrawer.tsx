@@ -30,22 +30,22 @@ export function TaskDrawer({
   return (
     <>
       <div
-        className={`fixed inset-0 z-[65] bg-slate-950/50 backdrop-blur-sm transition-opacity ${
+        className={`fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm transition-opacity ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
         onClick={onClose}
       />
       <aside
-        className={`fixed right-0 top-0 z-[70] flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl transition-transform duration-300 dark:border-slate-800 dark:bg-slate-900 ${
+        className={`fixed right-0 top-0 z-[70] flex h-full w-full max-w-md flex-col border-l border-black/[0.06] bg-white shadow-2xl transition-transform duration-300 dark:border-white/[0.07] dark:bg-[#121216] ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+        <header className="flex items-center justify-between border-b border-black/[0.06] px-4 py-3 dark:border-white/[0.07]">
           <div className="flex items-center gap-2">
-            <Activity size={18} className="text-indigo-500" />
+            <Activity size={18} className="text-amber-500 dark:text-amber-400" />
             <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">任务中心</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-sm font-semibold text-zinc-900 dark:text-white">任务中心</p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 {connected ? "实时连接已建立" : "正在连接…"}
               </p>
             </div>
@@ -57,7 +57,7 @@ export function TaskDrawer({
 
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {ordered.length === 0 && (
-            <div className="flex flex-col items-center gap-2 py-20 text-center text-slate-500 dark:text-slate-400">
+            <div className="flex flex-col items-center gap-2 py-20 text-center text-zinc-500 dark:text-zinc-400">
               <Clock3 size={24} />
               <p className="text-sm">暂无任务</p>
             </div>
@@ -77,17 +77,17 @@ export function TaskDrawer({
                       size={16}
                       className={
                         job.status === "failed"
-                          ? "text-rose-500"
+                          ? "text-rose-500 dark:text-rose-400"
                           : job.status === "completed"
-                            ? "text-emerald-500"
-                            : "text-indigo-500"
+                            ? "text-emerald-500 dark:text-emerald-400"
+                            : "text-amber-500 dark:text-amber-400"
                       }
                     />
                     <div>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                         #{job.id} · {jobTypeLabel(job.job_type)}
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                         {formatDateTime(job.created_at)}
                       </p>
                     </div>
@@ -99,7 +99,7 @@ export function TaskDrawer({
 
                 <div className="mt-3 space-y-1.5">
                   <ProgressBar value={job.progress} total={job.total} status={job.status} />
-                  <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="flex justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
                     <span className="truncate">{job.message ?? "—"}</span>
                     <span>
                       {job.progress}/{job.total || "?"}
@@ -116,7 +116,7 @@ export function TaskDrawer({
             );
           })}
         </div>
-        <footer className="border-t border-slate-200 px-4 py-2 text-center text-[11px] text-slate-400 dark:border-slate-800">
+        <footer className="border-t border-black/[0.06] px-4 py-2 text-center text-[11px] text-zinc-400 dark:border-white/[0.07] dark:text-zinc-500">
           {jobs.length} 个任务 · 进度通过 SSE 实时更新
         </footer>
       </aside>

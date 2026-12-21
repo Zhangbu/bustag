@@ -79,8 +79,8 @@ export function splitReason(reason: ExplainReason): { text: string } {
 
 export function reasonTone(reason: ExplainReason): string {
   return reason.weight >= 0
-    ? "badge bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-    : "badge bg-rose-500/10 text-rose-700 dark:text-rose-300";
+    ? "badge bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"
+    : "badge bg-rose-500/10 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300";
 }
 
 const JOB_STATUS_LABELS: Record<string, string> = {
@@ -91,10 +91,10 @@ const JOB_STATUS_LABELS: Record<string, string> = {
 };
 
 const JOB_STATUS_CLASSES: Record<string, string> = {
-  pending: "badge bg-slate-500/10 text-slate-500 dark:text-slate-400",
-  running: "badge bg-indigo-500/15 text-indigo-600 dark:text-indigo-300",
-  completed: "badge bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
-  failed: "badge bg-rose-500/15 text-rose-600 dark:text-rose-300",
+  pending: "badge bg-zinc-500/10 text-zinc-500 dark:bg-zinc-400/10 dark:text-zinc-400",
+  running: "badge bg-amber-500/15 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300",
+  completed: "badge bg-emerald-500/15 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300",
+  failed: "badge bg-rose-500/15 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300",
 };
 
 const JOB_TYPE_LABELS: Record<string, string> = {

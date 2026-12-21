@@ -65,14 +65,14 @@ import {
 import { errorMessage, formatDateTime } from "../lib/utils";
 
 const TOOLTIP_STYLE = {
-  backgroundColor: "#0f172a",
-  border: "1px solid #334155",
+  backgroundColor: "#121216",
+  border: "1px solid rgba(255,255,255,0.1)",
   borderRadius: 12,
-  color: "#e2e8f0",
+  color: "#E4E4E7",
   fontSize: 12,
 };
 
-const PIE_COLORS = ["#6366f1", "#38bdf8", "#34d399", "#f59e0b", "#fb7185", "#a78bfa"];
+const PIE_COLORS = ["#F59E0B", "#10B981", "#F43F5E", "#A1A1AA", "#D97706", "#71717A"];
 
 const PLATFORM_LABELS: Record<string, string> = {
   missav: "MissAV",
@@ -429,13 +429,13 @@ export function ExternalPage() {
           label="外部记录"
           value={analyticsData?.total_activities ?? 0}
           icon={History}
-          accent="text-indigo-500"
+          accent="text-amber-500"
         />
         <StatCard
           label="观看次数"
           value={analyticsData?.total_watches ?? 0}
           icon={Clock3}
-          accent="text-sky-500"
+          accent="text-amber-500"
         />
         <StatCard
           label="收藏条数"
@@ -464,7 +464,7 @@ export function ExternalPage() {
           description="支持 Netscape 书签 HTML、通用 JSON / CSV、Chrome/Edge History SQLite 副本，自动识别格式并匹配站内番号。"
         >
           <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-slate-500 dark:text-slate-400">默认活动类型</span>
+            <span className="text-zinc-500 dark:text-zinc-400">默认活动类型</span>
             <select
               className="input w-auto py-1.5 text-xs"
               value={importType}
@@ -480,8 +480,8 @@ export function ExternalPage() {
           <div
             className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition ${
               dragging
-                ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-500/10"
-                : "border-slate-300 bg-slate-50/60 dark:border-slate-700 dark:bg-slate-900/40"
+                ? "border-amber-400 bg-amber-50 dark:bg-amber-500/10"
+                : "border-zinc-300 bg-zinc-50/60 dark:border-white/[0.10] dark:bg-[#121216]/40"
             }`}
             onDragOver={(event) => {
               event.preventDefault();
@@ -490,11 +490,11 @@ export function ExternalPage() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
           >
-            <Upload size={22} className="text-indigo-500" />
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            <Upload size={22} className="text-amber-500" />
+            <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
               拖拽文件到这里，或点击选择文件
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-zinc-400">
               书签 HTML / JSON / CSV / Chrome History SQLite
             </p>
             <input
@@ -530,7 +530,7 @@ export function ExternalPage() {
               )}
             </div>
             {selectedFile && (
-              <p className="mt-1 max-w-full truncate text-xs font-medium text-indigo-600 dark:text-indigo-300">
+              <p className="mt-1 max-w-full truncate text-xs font-medium text-amber-600 dark:text-amber-300">
                 已选择：{selectedFile.name}（{(selectedFile.size / 1024).toFixed(1)} KB）
               </p>
             )}
@@ -552,7 +552,7 @@ export function ExternalPage() {
                     {importResult.missing_fanhaos.slice(0, 60).map((fanhao) => (
                       <span
                         key={fanhao}
-                        className="badge bg-white/80 font-mono text-emerald-800 dark:bg-slate-900/60 dark:text-emerald-300"
+                        className="badge bg-white/80 font-mono text-emerald-800 dark:bg-[#121216]/60 dark:text-emerald-300"
                       >
                         {fanhao}
                       </span>
@@ -563,10 +563,10 @@ export function ExternalPage() {
             </div>
           )}
 
-          <div className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+          <div className="mt-4 rounded-xl border border-zinc-200 p-3 dark:border-white/[0.10]">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                <FileJson size={14} className="text-indigo-500" />
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+                <FileJson size={14} className="text-amber-500" />
                 通用 JSON 导出指引（MissAV / Pornhub）
               </p>
               <button
@@ -578,10 +578,10 @@ export function ExternalPage() {
                 {copied ? "已复制" : "一键复制模板"}
               </button>
             </div>
-            <p className="mb-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+            <p className="mb-2 text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
               可从浏览器书签导出 HTML、历史记录插件导出 JSON/CSV，或按以下结构整理外部记录后通过「导入 JSON」接口写入；亦可直接上传上述文件自动识别。
             </p>
-            <pre className="max-h-48 overflow-auto rounded-lg bg-slate-950 p-3 font-mono text-[10px] leading-4 text-slate-200">
+            <pre className="max-h-48 overflow-auto rounded-lg bg-zinc-950 p-3 font-mono text-[10px] leading-4 text-zinc-200">
               {JSON_GUIDE}
             </pre>
           </div>
@@ -676,15 +676,15 @@ export function ExternalPage() {
         className="mb-5"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+          <div className="flex rounded-xl bg-zinc-100 p-1 dark:bg-white/[0.04]">
             {(["missav", "pornhub"] as const).map((platform) => (
               <button
                 key={platform}
                 type="button"
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                   scriptPlatform === platform
-                    ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                    : "text-slate-500 dark:text-slate-400"
+                    ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                    : "text-zinc-500 dark:text-zinc-400"
                 }`}
                 onClick={() => handleScriptPlatformChange(platform)}
               >
@@ -722,16 +722,16 @@ export function ExternalPage() {
         </div>
 
         {scriptText ? (
-          <pre className="mt-4 max-h-72 overflow-auto rounded-xl bg-slate-950 p-3 font-mono text-[10px] leading-4 text-slate-200">
+          <pre className="mt-4 max-h-72 overflow-auto rounded-xl bg-zinc-950 p-3 font-mono text-[10px] leading-4 text-zinc-200">
             {scriptText}
           </pre>
         ) : (
-          <p className="mt-4 rounded-xl border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400 dark:border-slate-700">
+          <p className="mt-4 rounded-xl border border-dashed border-zinc-200 px-3 py-6 text-center text-xs text-zinc-400 dark:border-white/[0.10]">
             选择平台后点击「一键创建 Token 并生成脚本」，脚本会自动注入当前访问地址与 API Token。
           </p>
         )}
 
-        <div className="mt-4 rounded-xl border border-indigo-200/60 bg-indigo-50 p-3 text-[11px] leading-5 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+        <div className="mt-4 rounded-xl border border-amber-200/60 bg-amber-50 p-3 text-[11px] leading-5 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
           <AlertTriangle size={13} className="mr-1 inline" />
           合规提示：脚本只采集你当前正在浏览的页面内容，不会在后台强行翻页、不绕过验证码或 Cloudflare。请仅用于推送你有权访问的个人观看/收藏数据。
         </div>
@@ -745,7 +745,7 @@ export function ExternalPage() {
           {analytics.isLoading ? (
             <Spinner label="加载跨平台分析…" />
           ) : platformData.length === 0 ? (
-            <p className="py-10 text-center text-sm text-slate-400">暂无外部记录</p>
+            <p className="py-10 text-center text-sm text-zinc-400">暂无外部记录</p>
           ) : (
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -783,19 +783,19 @@ export function ExternalPage() {
                 data={hourlyData}
                 margin={{ top: 8, right: 12, left: -24, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#33415533" />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
                 <XAxis
                   dataKey="hour"
-                  tick={{ fontSize: 9, fill: "#94a3b8" }}
+                  tick={{ fontSize: 9, fill: "#A1A1AA" }}
                   interval={2}
                 />
-                <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "#94a3b8" }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "#A1A1AA" }} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Line
                   type="monotone"
                   dataKey="count"
                   name="活跃度"
-                  stroke="#818cf8"
+                  stroke="#F59E0B"
                   strokeWidth={2}
                   dot={false}
                 />
@@ -811,7 +811,7 @@ export function ExternalPage() {
           description="来自外部标题分类标签与平台清洗标签。"
         >
           {keywordData.length === 0 ? (
-            <p className="py-10 text-center text-sm text-slate-400">暂无关键词数据</p>
+            <p className="py-10 text-center text-sm text-zinc-400">暂无关键词数据</p>
           ) : (
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -820,20 +820,20 @@ export function ExternalPage() {
                   layout="vertical"
                   margin={{ top: 4, right: 18, left: 10, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#33415533" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" horizontal={false} />
                   <XAxis
                     type="number"
                     allowDecimals={false}
-                    tick={{ fontSize: 10, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fill: "#A1A1AA" }}
                   />
                   <YAxis
                     type="category"
                     dataKey="keyword"
                     width={88}
-                    tick={{ fontSize: 10, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fill: "#A1A1AA" }}
                   />
                   <Tooltip contentStyle={TOOLTIP_STYLE} />
-                  <Bar dataKey="count" fill="#38bdf8" radius={[0, 6, 6, 0]} barSize={12} />
+                  <Bar dataKey="count" fill="#F59E0B" radius={[0, 6, 6, 0]} barSize={12} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -862,21 +862,21 @@ export function ExternalPage() {
           }
         >
           {crawlMessage && (
-            <p className="mb-3 rounded-xl bg-indigo-500/10 px-3 py-2 text-xs text-indigo-700 dark:text-indigo-300">
+            <p className="mb-3 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
               {crawlMessage}
             </p>
           )}
           {(analyticsData?.top_series.length ?? 0) === 0 ? (
-            <p className="py-10 text-center text-sm text-slate-400">暂无系列数据</p>
+            <p className="py-10 text-center text-sm text-zinc-400">暂无系列数据</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {analyticsData?.top_series.map((series) => (
                 <span
                   key={series.series_prefix}
-                  className="badge bg-slate-100 px-3 py-1.5 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="badge bg-zinc-100 px-3 py-1.5 text-zinc-700 dark:bg-[#1A1A20] dark:text-zinc-200"
                 >
                   {series.series_prefix}
-                  <span className="text-slate-400">×{series.count}</span>
+                  <span className="text-zinc-400">×{series.count}</span>
                 </span>
               ))}
             </div>
@@ -890,11 +890,11 @@ export function ExternalPage() {
         className="mb-5"
       >
         <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
-          <div className="flex flex-wrap items-center gap-4 text-sm text-slate-600 dark:text-slate-300">
+          <div className="flex flex-wrap items-center gap-4 text-sm text-zinc-600 dark:text-zinc-300">
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-indigo-500"
+                className="h-4 w-4 accent-amber-500"
                 checked={includeFavorites}
                 onChange={(event) => setIncludeFavorites(event.target.checked)}
               />
@@ -903,7 +903,7 @@ export function ExternalPage() {
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-indigo-500"
+                className="h-4 w-4 accent-amber-500"
                 checked={includeWatches}
                 onChange={(event) => setIncludeWatches(event.target.checked)}
               />
@@ -933,7 +933,7 @@ export function ExternalPage() {
             <label className="flex items-center gap-2 text-xs">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-indigo-500"
+                className="h-4 w-4 accent-amber-500"
                 checked={overwriteExisting}
                 onChange={(event) => setOverwriteExisting(event.target.checked)}
               />
@@ -967,9 +967,9 @@ export function ExternalPage() {
         </div>
 
         {convertResult && (
-          <div className="mt-4 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700">
-            <div className="flex flex-wrap items-center gap-3 font-medium text-slate-700 dark:text-slate-200">
-              <span className="badge bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+          <div className="mt-4 rounded-xl border border-zinc-200 p-3 text-xs dark:border-white/[0.10]">
+            <div className="flex flex-wrap items-center gap-3 font-medium text-zinc-700 dark:text-zinc-200">
+              <span className="badge bg-amber-500/10 text-amber-700 dark:text-amber-300">
                 {convertResult.dry_run ? "预览结果" : "已执行转化"}
               </span>
               <span>可转化 {convertResult.candidate_count} 部</span>
@@ -987,12 +987,12 @@ export function ExternalPage() {
                 {convertResult.candidates.slice(0, 60).map((candidate) => (
                   <div
                     key={candidate.item_id}
-                    className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-slate-800/60"
+                    className="flex items-center gap-2 rounded-lg bg-zinc-50 px-2 py-1.5 dark:bg-[#1A1A20]/60"
                   >
-                    <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
+                    <span className="font-mono font-semibold text-zinc-700 dark:text-zinc-200">
                       {candidate.fanhao ?? `#${candidate.item_id}`}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">
+                    <span className="min-w-0 flex-1 truncate text-zinc-500 dark:text-zinc-400">
                       {candidate.title}
                     </span>
                     <span
@@ -1031,7 +1031,7 @@ export function ExternalPage() {
             )}
             同步外部标签到站内作品
           </button>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
             仅处理已匹配站内作品的外部记录，不会修改已有站内标签。
           </span>
         </div>
@@ -1141,23 +1141,23 @@ export function ExternalPage() {
               {activities.data?.items.map((activity) => (
                 <div
                   key={activity.id}
-                  className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 dark:border-slate-700"
+                  className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 px-3 py-2.5 dark:border-white/[0.10]"
                 >
-                  <span className="badge bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <span className="badge bg-zinc-100 text-zinc-600 dark:bg-[#1A1A20] dark:text-zinc-300">
                     {PLATFORM_LABELS[activity.platform] ?? activity.platform}
                   </span>
-                  <span className="badge bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                  <span className="badge bg-amber-500/10 text-amber-700 dark:text-amber-300">
                     {ACTIVITY_LABELS[activity.activity_type] ?? activity.activity_type}
                   </span>
                   {activity.fanhao && (
-                    <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <span className="font-mono text-xs font-semibold text-zinc-700 dark:text-zinc-200">
                       {activity.fanhao}
                     </span>
                   )}
-                  <span className="min-w-0 flex-1 truncate text-xs text-slate-600 dark:text-slate-300">
+                  <span className="min-w-0 flex-1 truncate text-xs text-zinc-600 dark:text-zinc-300">
                     {activity.title || activity.url}
                   </span>
-                  <span className="badge bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  <span className="badge bg-zinc-100 text-zinc-500 dark:bg-[#1A1A20] dark:text-zinc-400">
                     ×{activity.watch_count}
                   </span>
                   <span
@@ -1169,21 +1169,21 @@ export function ExternalPage() {
                   >
                     {activity.matched ? "已匹配" : "未匹配"}
                   </span>
-                  <span className="hidden text-[10px] text-slate-400 md:inline">
+                  <span className="hidden text-[10px] text-zinc-400 md:inline">
                     {formatDateTime(activity.activity_at ?? activity.imported_at)}
                   </span>
                   <a
                     href={activity.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-indigo-500/10 hover:text-indigo-500"
+                    className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-amber-500/10 hover:text-amber-500"
                     title="打开原始链接"
                   >
                     <ExternalLink size={13} />
                   </a>
                   <button
                     type="button"
-                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-500"
+                    className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-rose-500/10 hover:text-rose-500"
                     title="删除记录"
                     disabled={deleteActivity.isPending}
                     onClick={() => void handleDeleteActivity(activity.id)}

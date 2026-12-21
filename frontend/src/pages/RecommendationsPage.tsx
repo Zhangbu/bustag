@@ -295,8 +295,8 @@ export function RecommendationsPage() {
     <div className="animate-fade-in">
       {isMobile ? (
         <div className="mb-2">
-          <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white/90 px-3 py-2 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
-            <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900 dark:text-white">
+          <div className="flex items-center gap-2 rounded-2xl border border-zinc-200 bg-white/90 px-3 py-2 shadow-sm backdrop-blur dark:border-white/[0.07] dark:bg-[#121216]/90">
+            <span className="min-w-0 flex-1 truncate text-sm font-bold text-zinc-900 dark:text-white">
               今日推荐 ·{" "}
               {showDeck
                 ? `剩余 ${deckItems.length} 张`
@@ -310,7 +310,7 @@ export function RecommendationsPage() {
               <SlidersHorizontal size={14} />
               筛选
             </button>
-            <div className="flex shrink-0 rounded-xl bg-slate-100 p-0.5 dark:bg-slate-800/80">
+            <div className="flex shrink-0 rounded-xl bg-zinc-100 p-0.5 dark:bg-white/[0.04]">
               {(
                 [
                   ["swipe", "滑卡"],
@@ -322,8 +322,8 @@ export function RecommendationsPage() {
                   type="button"
                   className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${
                     mobileView === value
-                      ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                      : "text-slate-500 dark:text-slate-400"
+                      ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                      : "text-zinc-500 dark:text-zinc-400"
                   }`}
                   onClick={() => setMobileView(value)}
                 >
@@ -334,8 +334,8 @@ export function RecommendationsPage() {
           </div>
           {filtersOpen && (
             <div className="card mt-2 flex flex-col gap-3 p-3">
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5 dark:border-slate-700">
-                <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <label className="flex items-center gap-2 rounded-xl border border-zinc-200 px-3 py-1.5 dark:border-white/[0.10]">
+                <span className="shrink-0 text-xs font-medium text-zinc-500 dark:text-zinc-400">
                   匹配度 ≥
                 </span>
                 <input
@@ -348,9 +348,9 @@ export function RecommendationsPage() {
                     setMinScore(Number(event.target.value));
                     setPage(1);
                   }}
-                  className="h-1.5 flex-1 accent-indigo-500"
+                  className="h-1.5 flex-1 accent-amber-500"
                 />
-                <span className="w-10 shrink-0 text-right text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+                <span className="w-10 shrink-0 text-right text-xs font-semibold text-amber-600 dark:text-amber-300">
                   {Math.round(minScore * 100)}%
                 </span>
               </label>
@@ -361,14 +361,14 @@ export function RecommendationsPage() {
                   className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                     onlyWhitelisted
                       ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
-                      : "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400"
+                      : "border-zinc-200 text-zinc-500 dark:border-white/[0.10] dark:text-zinc-400"
                   }`}
                   onClick={() => setOnlyWhitelisted((value) => !value)}
                 >
                   仅白名单
                 </button>
                 <div className="ml-auto flex items-center gap-2">
-                  <span className="text-xs text-slate-500 dark:text-slate-400">排序</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">排序</span>
                   <select
                     className="input w-auto py-1.5"
                     value={sort}
@@ -410,13 +410,13 @@ export function RecommendationsPage() {
               label="今日新增"
               value={overviewData?.today_new_items ?? "—"}
               icon={CalendarPlus}
-              accent="text-sky-500"
+              accent="text-amber-500"
             />
             <StatCard
               label="今日推荐"
               value={overviewData?.today_recommendations ?? "—"}
               icon={Sparkles}
-              accent="text-indigo-500"
+              accent="text-amber-500"
             />
             <StatCard
               label="作品总数"
@@ -433,19 +433,19 @@ export function RecommendationsPage() {
                   : "前往模型实验室训练模型"
               }
               icon={BrainCircuit}
-              accent="text-violet-500"
+              accent="text-amber-500"
             />
           </div>
 
           <div className="card mb-5 flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+              <div className="flex rounded-xl bg-zinc-100 p-1 dark:bg-white/[0.04]">
                 <button
                   type="button"
                   className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                     like === 1
-                      ? "bg-white text-emerald-700 shadow-sm dark:bg-slate-900 dark:text-emerald-300"
-                      : "text-slate-500 dark:text-slate-400"
+                      ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                      : "text-zinc-500 dark:text-zinc-400"
                   }`}
                   onClick={() => {
                     setLike(1);
@@ -458,8 +458,8 @@ export function RecommendationsPage() {
                   type="button"
                   className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                     like === 0
-                      ? "bg-white text-rose-700 shadow-sm dark:bg-slate-900 dark:text-rose-300"
-                      : "text-slate-500 dark:text-slate-400"
+                      ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                      : "text-zinc-500 dark:text-zinc-400"
                   }`}
                   onClick={() => {
                     setLike(0);
@@ -470,8 +470,8 @@ export function RecommendationsPage() {
                 </button>
               </div>
 
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5 dark:border-slate-700">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <label className="flex items-center gap-2 rounded-xl border border-zinc-200 px-3 py-1.5 dark:border-white/[0.10]">
+                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                   匹配度 ≥
                 </span>
                 <input
@@ -484,16 +484,16 @@ export function RecommendationsPage() {
                     setMinScore(Number(event.target.value));
                     setPage(1);
                   }}
-                  className="h-1.5 w-28 accent-indigo-500"
+                  className="h-1.5 w-28 accent-amber-500"
                 />
-                <span className="w-10 text-right text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+                <span className="w-10 text-right text-xs font-semibold text-amber-600 dark:text-amber-300">
                   {Math.round(minScore * 100)}%
                 </span>
               </label>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 dark:text-slate-400">排序</span>
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">排序</span>
               <select
                 className="input w-auto py-1.5"
                 value={sort}
@@ -505,7 +505,7 @@ export function RecommendationsPage() {
                 <option value="score">匹配度优先</option>
                 <option value="id">最新优先</option>
               </select>
-              <span className="badge bg-indigo-500/10 text-indigo-600 dark:text-indigo-300">
+              <span className="badge bg-amber-500/10 text-amber-600 dark:text-amber-300">
                 共 {query.data?.total ?? 0} 条
               </span>
             </div>
@@ -570,16 +570,16 @@ export function RecommendationsPage() {
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {listItems.map((item) => (
               <ItemCard
                 key={item.id}
                 item={item}
                 actions={
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-1.5">
                     <button
                       type="button"
-                      className="btn-success py-1.5"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-black/[0.05] bg-zinc-100 px-2 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-emerald-500/15 hover:text-emerald-600 disabled:opacity-50 dark:border-white/[0.06] dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-400"
                       disabled={pendingIds.has(item.id)}
                       onClick={() => void handleCorrect(item, true)}
                     >
@@ -588,7 +588,7 @@ export function RecommendationsPage() {
                     </button>
                     <button
                       type="button"
-                      className="btn-danger py-1.5"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-black/[0.05] bg-zinc-100 px-2 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-rose-500/15 hover:text-rose-600 disabled:opacity-50 dark:border-white/[0.06] dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
                       disabled={pendingIds.has(item.id)}
                       onClick={() => void handleCorrect(item, false)}
                     >
@@ -597,7 +597,7 @@ export function RecommendationsPage() {
                     </button>
                     <button
                       type="button"
-                      className="btn-secondary py-1.5"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-black/[0.05] bg-zinc-100 px-2 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-amber-500/15 hover:text-amber-600 disabled:opacity-50 dark:border-white/[0.06] dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:bg-amber-500/15 dark:hover:text-amber-400"
                       disabled={pendingIds.has(item.id)}
                       onClick={() => void handleSkip(item)}
                     >

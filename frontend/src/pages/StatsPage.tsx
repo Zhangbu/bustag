@@ -49,10 +49,10 @@ import {
 import { errorMessage, formatDateTime } from "../lib/utils";
 
 const TOOLTIP_STYLE = {
-  backgroundColor: "#0f172a",
-  border: "1px solid #334155",
+  backgroundColor: "#121216",
+  border: "1px solid rgba(255,255,255,0.1)",
   borderRadius: 12,
-  color: "#e2e8f0",
+  color: "#E4E4E7",
   fontSize: 12,
 };
 
@@ -68,7 +68,7 @@ function TopBarChart({
   const rows = [...items].reverse();
   if (rows.length === 0) {
     return (
-      <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-400 dark:border-slate-800">
+      <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-zinc-200 text-xs text-zinc-400 dark:border-white/[0.07]">
         暂无数据
       </div>
     );
@@ -77,13 +77,13 @@ function TopBarChart({
     <div className="h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 18, left: 4, bottom: 4 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#33415533" horizontal={false} />
-          <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: "#94a3b8" }} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" horizontal={false} />
+          <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: "#A1A1AA" }} />
           <YAxis
             type="category"
             dataKey="value"
             width={92}
-            tick={{ fontSize: 10, fill: "#94a3b8" }}
+            tick={{ fontSize: 10, fill: "#A1A1AA" }}
           />
           <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value) => [`${value} 部`, title]} />
           <Bar dataKey="count" fill={color} radius={[0, 6, 6, 0]} barSize={12} name={title} />
@@ -205,13 +205,13 @@ export function StatsPage() {
               label="作品总数"
               value={overview.data?.total_items ?? 0}
               icon={Layers}
-              accent="text-sky-500"
+              accent="text-amber-500"
             />
             <StatCard
               label="已打标"
               value={overview.data?.rated_items ?? 0}
               icon={Tags}
-              accent="text-indigo-500"
+              accent="text-amber-500"
             />
             <StatCard
               label="喜欢"
@@ -236,7 +236,7 @@ export function StatsPage() {
               value={`${overview.data?.today_new_items ?? 0} / ${overview.data?.today_recommendations ?? 0}`}
               hint="新增作品 / 系统推荐"
               icon={TrendingUp}
-              accent="text-violet-500"
+              accent="text-emerald-500"
             />
           </div>
 
@@ -245,10 +245,10 @@ export function StatsPage() {
             description="聚合站内打标（含神作强度）、收藏夹、关注订阅与外部平台观看/收藏历史；未配置大模型时自动降级为本地结构化报告。"
             actions={
               <div className="flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <label className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
                   <input
                     type="checkbox"
-                    className="h-3.5 w-3.5 accent-indigo-500"
+                    className="h-3.5 w-3.5 accent-amber-500"
                     checked={forceLocal}
                     onChange={(event) => setForceLocal(event.target.checked)}
                   />
@@ -278,14 +278,14 @@ export function StatsPage() {
             {reports.isLoading && reportList.length === 0 ? (
               <Spinner label="加载历史报告…" />
             ) : reportList.length === 0 && !activeReport ? (
-              <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500 dark:border-slate-700">
-                <FileText size={22} className="text-slate-400" />
+              <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-200 px-4 py-10 text-center text-sm text-zinc-500 dark:border-white/[0.10]">
+                <FileText size={22} className="text-zinc-400" />
                 还没有口味报告，点击右上角按钮生成第一份报告。
               </div>
             ) : (
               <div className="grid gap-4 lg:grid-cols-[230px_1fr]">
                 <aside className="space-y-1.5">
-                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
                     历史报告
                   </p>
                   {reportList.map((report) => (
@@ -293,8 +293,8 @@ export function StatsPage() {
                       key={report.id}
                       className={`flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs transition ${
                         activeReport?.id === report.id
-                          ? "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300"
-                          : "border-slate-200 text-slate-600 hover:border-indigo-200 dark:border-slate-700 dark:text-slate-300"
+                          ? "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+                          : "border-zinc-200 text-zinc-600 hover:border-amber-200 dark:border-white/[0.10] dark:text-zinc-300"
                       }`}
                     >
                       <button
@@ -305,14 +305,14 @@ export function StatsPage() {
                         <span className="block truncate font-medium">
                           {report.title}
                         </span>
-                        <span className="mt-0.5 block truncate text-[10px] text-slate-400">
+                        <span className="mt-0.5 block truncate text-[10px] text-zinc-400">
                           {report.provider === "llm" ? report.model_name ?? "LLM" : "本地统计"} ·{" "}
                           {formatDateTime(report.created_at)}
                         </span>
                       </button>
                       <button
                         type="button"
-                        className="rounded-lg p-1 text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-500"
+                        className="rounded-lg p-1 text-zinc-400 transition hover:bg-rose-500/10 hover:text-rose-500"
                         title="删除报告"
                         disabled={deleteReport.isPending}
                         onClick={() => void handleDeleteReport(report)}
@@ -323,22 +323,22 @@ export function StatsPage() {
                   ))}
                 </aside>
 
-                <div className="min-w-0 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+                <div className="min-w-0 rounded-2xl border border-zinc-200 p-4 dark:border-white/[0.10]">
                   {activeReport ? (
                     <>
-                      <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+                      <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-zinc-100 pb-3 dark:border-white/[0.07]">
                         <span
                           className={`badge ${
                             activeReport.provider === "llm"
-                              ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
-                              : "bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              : "bg-zinc-200/70 text-zinc-600 dark:bg-[#1A1A20] dark:text-zinc-300"
                           }`}
                         >
                           {activeReport.provider === "llm"
                             ? `AI · ${activeReport.model_name ?? "LLM"}`
                             : "本地统计降级"}
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-zinc-400">
                           生成于 {formatDateTime(activeReport.created_at)}
                         </span>
                         <button
@@ -354,7 +354,7 @@ export function StatsPage() {
                       <MarkdownReport markdown={activeReport.content_markdown} />
                     </>
                   ) : (
-                    <p className="py-8 text-center text-sm text-slate-500">
+                    <p className="py-8 text-center text-sm text-zinc-500">
                       请选择左侧历史报告查看。
                     </p>
                   )}
@@ -368,28 +368,28 @@ export function StatsPage() {
             description="每日新增作品与系统推荐数量。"
           >
             {trend.length === 0 ? (
-              <div className="flex h-64 items-center justify-center text-sm text-slate-500">
+              <div className="flex h-64 items-center justify-center text-sm text-zinc-500">
                 暂无趋势数据
               </div>
             ) : (
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={trend} margin={{ top: 8, right: 16, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#33415533" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
                     <XAxis
                       dataKey="date"
-                      tick={{ fontSize: 10, fill: "#94a3b8" }}
+                      tick={{ fontSize: 10, fill: "#A1A1AA" }}
                       tickFormatter={(value: string) => value.slice(5)}
                       minTickGap={18}
                     />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "#94a3b8" }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "#A1A1AA" }} />
                     <Tooltip contentStyle={TOOLTIP_STYLE} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
                     <Line
                       type="monotone"
                       dataKey="items"
                       name="新增作品"
-                      stroke="#38bdf8"
+                      stroke="#F59E0B"
                       strokeWidth={2}
                       dot={false}
                     />
@@ -397,7 +397,7 @@ export function StatsPage() {
                       type="monotone"
                       dataKey="recommendations"
                       name="系统推荐"
-                      stroke="#818cf8"
+                      stroke="#10B981"
                       strokeWidth={2}
                       dot={false}
                     />
@@ -411,7 +411,7 @@ export function StatsPage() {
             title="偏好 Top 10"
             description="按你已打标作品中标签出现次数排序。"
             actions={
-              <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+              <div className="flex rounded-xl bg-zinc-100 p-1 dark:bg-white/[0.04]">
                 {(
                   [
                     ["liked", "喜欢"],
@@ -423,8 +423,8 @@ export function StatsPage() {
                     type="button"
                     className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                       group === value
-                        ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                        : "text-slate-500 dark:text-slate-400"
+                        ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                        : "text-zinc-500 dark:text-zinc-400"
                     }`}
                     onClick={() => setGroup(value)}
                   >
@@ -436,36 +436,36 @@ export function StatsPage() {
           >
             <div className="grid gap-5 lg:grid-cols-3">
               <div>
-                <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-zinc-700 dark:text-zinc-200">
                   <ThumbsUp size={14} className="text-emerald-500" />
                   演员
                 </h3>
                 <TopBarChart
                   title="演员"
                   items={activeGroup?.stars ?? []}
-                  color={group === "liked" ? "#34d399" : "#fb7185"}
+                  color={group === "liked" ? "#10B981" : "#F43F5E"}
                 />
               </div>
               <div>
-                <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                  <Tags size={14} className="text-sky-500" />
+                <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+                  <Tags size={14} className="text-amber-500" />
                   题材
                 </h3>
                 <TopBarChart
                   title="题材"
                   items={activeGroup?.genres ?? []}
-                  color={group === "liked" ? "#38bdf8" : "#fb7185"}
+                  color={group === "liked" ? "#F59E0B" : "#F43F5E"}
                 />
               </div>
               <div>
-                <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-zinc-700 dark:text-zinc-200">
                   <Star size={14} className="text-amber-500" />
                   厂商
                 </h3>
                 <TopBarChart
                   title="厂商"
                   items={activeGroup?.makers ?? []}
-                  color={group === "liked" ? "#f59e0b" : "#fb7185"}
+                  color={group === "liked" ? "#A1A1AA" : "#F43F5E"}
                 />
               </div>
             </div>
@@ -476,18 +476,18 @@ export function StatsPage() {
             description="你最喜欢的系列前缀，可直接点击进入检索。"
           >
             {(seriesGroup?.length ?? 0) === 0 ? (
-              <p className="py-4 text-center text-sm text-slate-500">暂无系列数据</p>
+              <p className="py-4 text-center text-sm text-zinc-500">暂无系列数据</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {seriesGroup?.map((series) => (
                   <Link
                     key={series.value}
                     to={`/search?series_prefix=${encodeURIComponent(series.value)}`}
-                    className="badge bg-slate-100 px-3 py-1.5 text-slate-700 transition hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-indigo-500/20"
+                    className="badge bg-zinc-100 px-3 py-1.5 text-zinc-700 transition hover:bg-amber-100 hover:text-amber-700 dark:bg-[#1A1A20] dark:text-zinc-200 dark:hover:bg-amber-500/20"
                   >
                     <CalendarPlus size={12} />
                     {series.value}
-                    <span className="text-slate-400">×{series.count}</span>
+                    <span className="text-zinc-400">×{series.count}</span>
                   </Link>
                 ))}
               </div>

@@ -111,7 +111,7 @@ export function RulesPage() {
                   className={`rounded-xl border px-3 py-2 text-sm font-medium transition ${
                     ruleType === "whitelist"
                       ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300"
-                      : "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400"
+                      : "border-zinc-200 text-zinc-500 dark:border-white/[0.10] dark:text-zinc-400"
                   }`}
                   onClick={() => setRuleType("whitelist")}
                 >
@@ -123,7 +123,7 @@ export function RulesPage() {
                   className={`rounded-xl border px-3 py-2 text-sm font-medium transition ${
                     ruleType === "blacklist"
                       ? "border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300"
-                      : "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400"
+                      : "border-zinc-200 text-zinc-500 dark:border-white/[0.10] dark:text-zinc-400"
                   }`}
                   onClick={() => setRuleType("blacklist")}
                 >
@@ -160,10 +160,10 @@ export function RulesPage() {
               />
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-indigo-500"
+                className="h-4 w-4 accent-amber-500"
                 checked={enabled}
                 onChange={(event) => setEnabled(event.target.checked)}
               />
@@ -185,7 +185,7 @@ export function RulesPage() {
           title="规则列表"
           description={`白名单 ${whitelistCount} 条 · 黑名单 ${blacklistCount} 条`}
           actions={
-            <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+            <div className="flex rounded-xl bg-zinc-100 p-1 dark:bg-white/[0.04]">
               {(
                 [
                   ["all", "全部"],
@@ -198,8 +198,8 @@ export function RulesPage() {
                   type="button"
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                     filter === value
-                      ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                      : "text-slate-500 dark:text-slate-400"
+                      ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                      : "text-zinc-500 dark:text-zinc-400"
                   }`}
                   onClick={() => setFilter(value)}
                 >
@@ -228,7 +228,7 @@ export function RulesPage() {
               description="在左侧添加白名单或黑名单，或在检索页对标签一键添加。"
             />
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-zinc-100 dark:divide-white/[0.07]">
               {visible.map((rule) => (
                 <div
                   key={rule.id}
@@ -250,10 +250,10 @@ export function RulesPage() {
                       {rule.rule_type === "whitelist" ? "白名单" : "黑名单"}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">
+                      <p className="truncate text-sm font-medium text-zinc-800 dark:text-zinc-100">
                         {rule.target_value}
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                         {TARGET_LABELS[rule.target_type] ?? rule.target_type} ·{" "}
                         {formatDateTime(rule.created_at)}
                       </p>
@@ -266,7 +266,7 @@ export function RulesPage() {
                       role="switch"
                       aria-checked={rule.enabled}
                       className={`relative h-5 w-9 rounded-full transition ${
-                        rule.enabled ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"
+                        rule.enabled ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-700"
                       }`}
                       disabled={updateRule.isPending}
                       onClick={() => void toggleRule(rule)}
@@ -278,7 +278,7 @@ export function RulesPage() {
                         }`}
                       />
                     </button>
-                    <span className="w-10 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="w-10 text-[11px] text-zinc-500 dark:text-zinc-400">
                       {rule.enabled ? "启用" : "停用"}
                     </span>
                     <button

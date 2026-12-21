@@ -36,9 +36,15 @@ type PushToast = (message: string, options?: ToastOptions) => number;
 const ToastContext = createContext<PushToast | null>(null);
 
 const toneClasses: Record<ToastTone, string> = {
-  success: "border-emerald-400/40 bg-emerald-950/90 text-emerald-50",
-  error: "border-rose-400/40 bg-rose-950/90 text-rose-50",
-  info: "border-slate-500/40 bg-slate-900/95 text-slate-50",
+  success: "border-emerald-400/30 bg-[#121216]/95 text-zinc-100",
+  error: "border-rose-400/30 bg-[#121216]/95 text-zinc-100",
+  info: "border-white/[0.12] bg-[#121216]/95 text-zinc-100",
+};
+
+const toneIconClasses: Record<ToastTone, string> = {
+  success: "text-emerald-400",
+  error: "text-rose-400",
+  info: "text-amber-400",
 };
 
 const icons = {
@@ -97,14 +103,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={toast.id}
-              className={`animate-toast-in pointer-events-auto flex w-full max-w-xl items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-2xl backdrop-blur ${toneClasses[toast.tone]}`}
+              className={`animate-toast-in pointer-events-auto flex w-full max-w-xl items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-2xl shadow-black/40 backdrop-blur-xl ${toneClasses[toast.tone]}`}
             >
-              <Icon size={18} className="shrink-0" />
+              <Icon size={18} className={`shrink-0 ${toneIconClasses[toast.tone]}`} />
               <span className="min-w-0 flex-1 break-words">{toast.message}</span>
               {toast.action && (
                 <button
                   type="button"
-                  className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold hover:bg-white/25"
+                  className="shrink-0 rounded-lg bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/30"
                   onClick={() => {
                     void Promise.resolve(toast.action?.onClick());
                     dismiss(toast.id);

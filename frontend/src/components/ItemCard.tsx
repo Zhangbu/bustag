@@ -1,16 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
+  ArrowUpRight,
   Bookmark,
   CalendarDays,
   ChevronRight,
   Clock3,
   ImageOff,
-  Rss,
   ShieldCheck,
   Star,
-  Tag,
-  ThumbsUp,
   UserPlus,
 } from "lucide-react";
 
@@ -79,7 +77,6 @@ export function ItemCard({
     (userRate?.rate_value === 1 && (userRate.strength ?? 1) >= 2) ||
     (item.strength ?? 1) >= 2;
   const firstStar = item.tags.star?.[0];
-  const series = item.series_prefix ?? undefined;
 
   const handleStrong = async () => {
     if (rate.isPending) return;
@@ -141,18 +138,21 @@ export function ItemCard({
     }
   };
 
+  const glassButton =
+    "flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/55 text-zinc-100 backdrop-blur-md transition hover:bg-black/75 hover:text-amber-300 active:scale-95 disabled:opacity-50";
+
   return (
-    <article className="card card-hover flex flex-col overflow-hidden">
-      <div className="relative">
+    <article className="card card-hover group flex flex-col overflow-hidden">
+      <div className="relative overflow-hidden">
         {coverFailed ? (
-          <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-800 to-slate-900 text-slate-500">
+          <div className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-zinc-800 to-zinc-950 text-zinc-500">
             <ImageOff size={28} />
-            <span className="text-xs font-medium">{item.fanhao}</span>
+            <span className="font-mono text-xs font-medium">{item.fanhao}</span>
           </div>
         ) : (
           <button
             type="button"
-            className="block w-full cursor-zoom-in"
+            className="block w-full cursor-zoom-in overflow-hidden"
             onClick={() => setPreview(true)}
             aria-label={`查看 ${item.fanhao} 封面`}
           >
@@ -160,74 +160,116 @@ export function ItemCard({
               src={`/api/v1/media/cover/${encodeURIComponent(item.fanhao)}`}
               alt={item.fanhao}
               loading="lazy"
-              className={`aspect-[4/3] w-full bg-slate-100 object-cover dark:bg-slate-800 ${blurClass}`}
+              className={`aspect-[16/10] w-full bg-zinc-100 object-cover transition duration-500 group-hover:scale-[1.04] dark:bg-zinc-800 ${blurClass}`}
               onError={() => setCoverFailed(true)}
             />
           </button>
         )}
 
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+
         <div className="absolute left-2 top-2 flex flex-wrap gap-1">
           {scorePercent !== null && showScore && (
-            <span
-              className={`badge shadow ${
-                scorePercent >= 50
-                  ? "bg-emerald-500 text-white"
-                  : "bg-rose-500 text-white"
-              }`}
-            >
-              <ThumbsUp size={11} />
+            <span className="badge border border-white/10 bg-black/60 text-zinc-100 backdrop-blur-md">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  scorePercent >= 50 ? "bg-emerald-400" : "bg-rose-400"
+                }`}
+              />
               {scorePercent}%
             </span>
           )}
           {item.whitelisted && (
-            <span className="badge bg-white/90 text-emerald-700 shadow dark:bg-slate-900/90 dark:text-emerald-300">
+            <span className="badge border border-emerald-400/30 bg-black/60 text-emerald-300 backdrop-blur-md">
               <ShieldCheck size={11} />
               白名单
             </span>
           )}
           {isStrong && (
-            <span className="badge bg-amber-400 text-slate-900 shadow">
+            <span className="badge border border-amber-400/40 bg-black/60 text-amber-300 backdrop-blur-md">
               <Star size={11} fill="currentColor" />
               神作
             </span>
           )}
         </div>
-        <span className="absolute right-2 top-2 rounded-lg bg-slate-950/70 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white">
+        <span className="absolute right-2 top-2 rounded-lg border border-white/10 bg-black/60 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-zinc-100 backdrop-blur-md">
           {item.fanhao}
         </span>
+
+        <div className="absolute inset-x-2 bottom-2 flex translate-y-1 items-center justify-end gap-1.5 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 max-lg:translate-y-0 max-lg:opacity-100">
+          <button
+            type="button"
+            className={`${glassButton} ${
+              isStrong ? "border-amber-400/50 bg-amber-500/25 text-amber-300" : ""
+            }`}
+            disabled={rate.isPending}
+            onClick={() => void handleStrong()}
+            title={isStrong ? "取消神作/强推" : "标记为神作/强推 ⭐"}
+            aria-label={isStrong ? "取消神作/强推" : "标记为神作/强推"}
+          >
+            <Star size={14} fill={isStrong ? "currentColor" : "none"} />
+          </button>
+          <button
+            type="button"
+            className={glassButton}
+            onClick={() => setCollectionOpen(true)}
+            title="加入收藏夹"
+            aria-label="加入收藏夹"
+          >
+            <Bookmark size={14} />
+          </button>
+          {firstStar && (
+            <button
+              type="button"
+              className={glassButton}
+              disabled={createSubscription.isPending}
+              onClick={() => void handleFollow("star", firstStar)}
+              title={`关注演员 ${firstStar}`}
+              aria-label={`关注演员 ${firstStar}`}
+            >
+              <UserPlus size={14} />
+            </button>
+          )}
+          <button
+            type="button"
+            className={glassButton}
+            onClick={() => setDetailOpen(true)}
+            title="打开详情"
+            aria-label="打开详情"
+          >
+            <ArrowUpRight size={14} />
+          </button>
+        </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-3.5">
+      <div className="flex flex-1 flex-col gap-2 p-3">
         <div className={blurClass}>
           <Link
             to={`/search?q=${encodeURIComponent(item.fanhao)}`}
-            className="line-clamp-2 text-sm font-semibold leading-snug text-slate-900 hover:text-indigo-600 dark:text-slate-100 dark:hover:text-indigo-300"
+            className="line-clamp-2 text-[13px] font-medium leading-snug text-zinc-900 hover:text-amber-500 dark:text-zinc-100 dark:hover:text-amber-400"
             title={item.title}
           >
             {item.title}
           </Link>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1">
-            <CalendarDays size={11} />
-            {formatDate(item.release_date)}
+        <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span className="inline-flex min-w-0 items-center gap-1 truncate">
+            <CalendarDays size={11} className="shrink-0" />
+            <span className="truncate">{formatDate(item.release_date)}</span>
           </span>
           {item.length_minutes ? (
-            <span className="inline-flex items-center gap-1">
-              <Clock3 size={11} />
+            <span className="inline-flex shrink-0 items-center gap-1">
+              · <Clock3 size={11} />
               {item.length_minutes} 分钟
             </span>
           ) : null}
-          {item.series_prefix && (
-            <span className="inline-flex items-center gap-1">
-              <Tag size={11} />
-              {item.series_prefix}
-            </span>
+          {firstStar && (
+            <span className="min-w-0 truncate">· {firstStar}</span>
           )}
           <button
             type="button"
-            className="ml-auto inline-flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-[11px] font-semibold text-indigo-600 transition hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+            className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:bg-amber-500/10 hover:text-amber-600 dark:text-zinc-400 dark:hover:text-amber-400"
             onClick={() => setDetailOpen(true)}
           >
             详情
@@ -237,7 +279,7 @@ export function ItemCard({
 
         {showReasons && item.explain.length > 0 && (
           <div className="flex flex-wrap gap-1">
-            {item.explain.slice(0, 5).map((reason, index) => {
+            {item.explain.slice(0, 3).map((reason, index) => {
               const { text } = splitReason(reason);
               return (
                 <span
@@ -259,77 +301,27 @@ export function ItemCard({
 
         {tags.length > 0 && (
           <div className={`mt-auto flex flex-wrap gap-1 ${blurClass}`}>
-            {tags.slice(0, 8).map((tag) => (
+            {tags.slice(0, 4).map((tag) => (
               <Link
                 key={`${tag.type}:${tag.value}`}
                 to={`/search?${new URLSearchParams({
                   tag_type: tag.type,
                   tag_value: tag.value,
                 }).toString()}`}
-                className="badge bg-slate-100 text-slate-600 transition hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-200"
+                className="badge bg-zinc-100 text-zinc-600 transition hover:bg-amber-500/10 hover:text-amber-600 dark:bg-white/[0.05] dark:text-zinc-400 dark:hover:bg-amber-500/10 dark:hover:text-amber-400"
               >
                 {tag.value}
               </Link>
             ))}
-            {tags.length > 8 && (
-              <span className="badge bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                +{tags.length - 8}
+            {tags.length > 4 && (
+              <span className="badge bg-zinc-100 text-zinc-500 dark:bg-white/[0.05] dark:text-zinc-500">
+                +{tags.length - 4}
               </span>
             )}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
-              isStrong
-                ? "border-amber-400 bg-amber-400/20 text-amber-700 dark:text-amber-300"
-                : "border-slate-200 text-slate-500 hover:border-amber-400 hover:text-amber-600 dark:border-slate-700 dark:text-slate-400"
-            }`}
-            disabled={rate.isPending}
-            onClick={() => void handleStrong()}
-            title={isStrong ? "取消神作/强推" : "标记为神作/强推 ⭐"}
-          >
-            <Star size={12} fill={isStrong ? "currentColor" : "none"} />
-            {isStrong ? "神作" : "强推"}
-          </button>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:border-indigo-400 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-400"
-            onClick={() => setCollectionOpen(true)}
-            title="加入收藏夹"
-          >
-            <Bookmark size={12} />
-            收藏
-          </button>
-          {firstStar && (
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:border-sky-400 hover:text-sky-600 dark:border-slate-700 dark:text-slate-400"
-              disabled={createSubscription.isPending}
-              onClick={() => void handleFollow("star", firstStar)}
-              title={`关注演员 ${firstStar}`}
-            >
-              <UserPlus size={12} />
-              关注演员
-            </button>
-          )}
-          {series && (
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:border-violet-400 hover:text-violet-600 dark:border-slate-700 dark:text-slate-400"
-              disabled={createSubscription.isPending}
-              onClick={() => void handleFollow("series_prefix", series)}
-              title={`关注系列 ${series}`}
-            >
-              <Rss size={12} />
-              关注系列
-            </button>
-          )}
-        </div>
-
-        {actions && <div className="mt-2">{actions}</div>}
+        {actions && <div className="mt-1">{actions}</div>}
       </div>
 
       <Modal
@@ -344,29 +336,29 @@ export function ItemCard({
             {errorMessage(collections.error)}
           </p>
         ) : (collections.data?.length ?? 0) === 0 ? (
-          <p className="text-sm text-slate-500">暂无收藏夹，请先到收藏夹页面创建。</p>
+          <p className="text-sm text-zinc-500">暂无收藏夹，请先到收藏夹页面创建。</p>
         ) : (
           <div className="space-y-2">
             {collections.data?.map((collection) => (
               <button
                 key={collection.id}
                 type="button"
-                className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-left text-sm transition hover:border-indigo-300 hover:bg-indigo-50/60 dark:border-slate-700 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10"
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-black/[0.06] px-3 py-2 text-left text-sm transition hover:border-amber-500/40 hover:bg-amber-500/[0.06] dark:border-white/[0.07]"
                 disabled={addToCollection.isPending}
                 onClick={() => void handleAddToCollection(collection)}
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <Bookmark size={15} className="shrink-0 text-indigo-500" />
-                  <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                  <Bookmark size={15} className="shrink-0 text-amber-500" />
+                  <span className="truncate font-medium text-zinc-700 dark:text-zinc-200">
                     {collection.name}
                   </span>
                   {collection.is_system && (
-                    <span className="badge bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                    <span className="badge bg-zinc-100 text-zinc-500 dark:bg-white/[0.05] dark:text-zinc-400">
                       系统
                     </span>
                   )}
                 </span>
-                <span className="shrink-0 text-xs text-slate-400">
+                <span className="shrink-0 text-xs text-zinc-400">
                   {collection.item_count} 部
                 </span>
               </button>
@@ -377,7 +369,7 @@ export function ItemCard({
 
       <Modal open={preview} onClose={() => setPreview(false)} title={item.fanhao} wide>
         {coverFailed ? (
-          <div className="flex aspect-video items-center justify-center rounded-xl bg-slate-900 text-slate-500">
+          <div className="flex aspect-video items-center justify-center rounded-xl bg-zinc-900 text-zinc-500">
             封面不可用
           </div>
         ) : (
@@ -387,7 +379,7 @@ export function ItemCard({
             className="max-h-[75vh] w-full rounded-xl object-contain"
           />
         )}
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{item.title}</p>
+        <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">{item.title}</p>
       </Modal>
 
       <ItemDetailDrawer

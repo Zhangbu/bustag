@@ -328,7 +328,7 @@ export function TaggingPage() {
 
   const filterControls = (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+      <div className="flex rounded-xl bg-zinc-100 p-1 dark:bg-white/[0.04]">
         {(
           [
             ["unrated", "未打标"],
@@ -341,8 +341,8 @@ export function TaggingPage() {
             type="button"
             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
               filter === value
-                ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                : "text-slate-500 dark:text-slate-400"
+                ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                : "text-zinc-500 dark:text-zinc-400"
             }`}
             onClick={() => setFilter(value)}
           >
@@ -366,8 +366,8 @@ export function TaggingPage() {
     <div className="animate-fade-in">
       {showDeck ? (
         <div className="mb-2">
-          <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white/90 px-3 py-2 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
-            <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900 dark:text-white">
+          <div className="flex items-center gap-2 rounded-2xl border border-zinc-200 bg-white/90 px-3 py-2 shadow-sm backdrop-blur dark:border-white/[0.07] dark:bg-[#121216]/90">
+            <span className="min-w-0 flex-1 truncate text-sm font-bold text-zinc-900 dark:text-white">
               极速打标 · 剩余 {query.data?.total ?? 0} 张
             </span>
             <button
@@ -378,7 +378,7 @@ export function TaggingPage() {
               <SlidersHorizontal size={14} />
               筛选
             </button>
-            <div className="flex shrink-0 rounded-xl bg-slate-100 p-0.5 dark:bg-slate-800/80">
+            <div className="flex shrink-0 rounded-xl bg-zinc-100 p-0.5 dark:bg-white/[0.04]">
               {(
                 [
                   ["swipe", "滑卡"],
@@ -390,8 +390,8 @@ export function TaggingPage() {
                   type="button"
                   className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${
                     mobileView === value
-                      ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                      : "text-slate-500 dark:text-slate-400"
+                      ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                      : "text-zinc-500 dark:text-zinc-400"
                   }`}
                   onClick={() => setMobileView(value)}
                 >
@@ -441,7 +441,7 @@ export function TaggingPage() {
             {filterControls}
 
             <div className="flex items-center justify-between gap-2 sm:justify-end">
-              <div className="flex rounded-xl bg-slate-100 p-1 md:hidden dark:bg-slate-800/80">
+              <div className="flex rounded-xl bg-zinc-100 p-1 md:hidden dark:bg-white/[0.04]">
                 {(
                   [
                     ["swipe", "滑卡"],
@@ -453,8 +453,8 @@ export function TaggingPage() {
                     type="button"
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                       mobileView === value
-                        ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                        : "text-slate-500 dark:text-slate-400"
+                        ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                        : "text-zinc-500 dark:text-zinc-400"
                     }`}
                     onClick={() => setMobileView(value)}
                   >
@@ -462,23 +462,23 @@ export function TaggingPage() {
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                <Sparkles size={14} className="text-indigo-500" />
+              <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                <Sparkles size={14} className="text-amber-500" />
                 剩余 {query.data?.total ?? 0} 张 · 本页{" "}
                 {showDeck ? deckItems.length : items.length} 张待处理
               </div>
             </div>
           </div>
 
-          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/60 px-3 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">快捷键</span>
-            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">→ / L</kbd> 喜欢
-            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">← / D</kbd>{" "}
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white/60 px-3 py-2 text-[11px] text-zinc-500 dark:border-white/[0.07] dark:bg-[#121216]/60 dark:text-zinc-400">
+            <span className="font-semibold text-zinc-600 dark:text-zinc-300">快捷键</span>
+            <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-[#1A1A20]">→ / L</kbd> 喜欢
+            <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-[#1A1A20]">← / D</kbd>{" "}
             不喜欢
-            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">S</kbd> 跳过
-            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Space</kbd>{" "}
+            <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-[#1A1A20]">S</kbd> 跳过
+            <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-[#1A1A20]">Space</kbd>{" "}
             大图
-            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">Z</kbd> 撤销
+            <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-[#1A1A20]">Z</kbd> 撤销
             <span className="sm:hidden">左右滑动卡片：右滑喜欢 / 左滑不喜欢</span>
             <span className="ml-auto hidden sm:inline">当前目标：{current?.fanhao ?? "—"}</span>
           </div>
@@ -552,7 +552,7 @@ export function TaggingPage() {
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {items.map((item, index) => {
               const isCurrent = index === 0;
               return (
@@ -564,7 +564,7 @@ export function TaggingPage() {
                         ? "ring-2 ring-emerald-500/80"
                         : dragX < -20
                           ? "ring-2 ring-rose-500/80"
-                          : "ring-2 ring-indigo-500/70"
+                          : "ring-2 ring-amber-500/70"
                       : ""
                   }`}
                   style={
@@ -602,32 +602,32 @@ export function TaggingPage() {
                   <ItemCard
                     item={item}
                     actions={
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-3 gap-1.5">
                         <button
                           type="button"
-                          className="btn-success py-2"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-black/[0.05] bg-zinc-100 px-2 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-emerald-500/15 hover:text-emerald-600 disabled:opacity-50 dark:border-white/[0.06] dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-400"
                           disabled={pendingIds.has(item.id)}
                           onClick={() => void handleRate(item, 1)}
                         >
-                          <ThumbsUp size={15} />
+                          <ThumbsUp size={14} />
                           喜欢
                         </button>
                         <button
                           type="button"
-                          className="btn-danger py-2"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-black/[0.05] bg-zinc-100 px-2 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-rose-500/15 hover:text-rose-600 disabled:opacity-50 dark:border-white/[0.06] dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
                           disabled={pendingIds.has(item.id)}
                           onClick={() => void handleRate(item, 0)}
                         >
-                          <ThumbsDown size={15} />
+                          <ThumbsDown size={14} />
                           不喜欢
                         </button>
                         <button
                           type="button"
-                          className="btn-secondary py-2"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-black/[0.05] bg-zinc-100 px-2 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-amber-500/15 hover:text-amber-600 disabled:opacity-50 dark:border-white/[0.06] dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:bg-amber-500/15 dark:hover:text-amber-400"
                           disabled={pendingIds.has(item.id)}
                           onClick={() => void handleSkip(item)}
                         >
-                          <SkipForward size={15} />
+                          <SkipForward size={14} />
                           跳过
                         </button>
                       </div>
@@ -648,7 +648,7 @@ export function TaggingPage() {
               <Undo2 size={15} />
               撤销上一步（Z）
             </button>
-            <span className="text-xs text-slate-400">本页可撤销 {undoStack.length} 步</span>
+            <span className="text-xs text-zinc-400">本页可撤销 {undoStack.length} 步</span>
           </div>
 
           <Pagination
@@ -676,7 +676,7 @@ export function TaggingPage() {
               alt={preview.fanhao}
               className="max-h-[75vh] w-full rounded-xl object-contain"
             />
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{preview.title}</p>
+            <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">{preview.title}</p>
           </>
         )}
       </Modal>

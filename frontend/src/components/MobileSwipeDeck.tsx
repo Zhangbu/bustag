@@ -111,7 +111,7 @@ function DeckCard({
   const imageFailed = failedSrc === currentSrc;
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-3xl bg-slate-900 shadow-2xl">
+    <div className="relative h-full w-full overflow-hidden rounded-3xl bg-[#121216] shadow-2xl shadow-black/50 ring-1 ring-white/[0.07]">
       {images.length > 1 && (
         <div className="pointer-events-none absolute inset-x-3 top-2.5 z-20 flex gap-1">
           {images.map((src, index) => (
@@ -126,9 +126,9 @@ function DeckCard({
       )}
 
       {imageFailed ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-800 to-slate-950 text-slate-500">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-zinc-800 to-[#09090B] text-zinc-500">
           <ImageOff size={36} />
-          <span className="text-sm font-semibold">{item.fanhao}</span>
+          <span className="font-mono text-sm font-semibold">{item.fanhao}</span>
         </div>
       ) : (
         <img
@@ -136,31 +136,31 @@ function DeckCard({
           src={currentSrc}
           alt={item.fanhao}
           draggable={false}
-          className={`absolute inset-0 h-full w-full select-none bg-slate-800 object-cover ${blurClass}`}
+          className={`absolute inset-0 h-full w-full select-none bg-zinc-900 object-cover ${blurClass}`}
           onError={() => setFailedSrc(currentSrc)}
         />
       )}
 
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/25 to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090B] via-[#09090B]/25 to-transparent" />
 
-      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent px-4 pb-4 pt-20 text-white">
+      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#09090B] via-[#09090B]/85 to-transparent px-4 pb-4 pt-20 text-white">
         <div className={blurClass}>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-lg bg-white/15 px-2 py-0.5 text-xs font-bold tracking-wider backdrop-blur-sm">
+            <span className="rounded-lg border border-white/10 bg-black/60 px-2 py-0.5 font-mono text-xs font-bold tracking-wider text-zinc-100 backdrop-blur-md">
               {item.fanhao}
             </span>
             {scorePercent !== null && (
-              <span
-                className={`badge shadow ${
-                  scorePercent >= 50 ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"
-                }`}
-              >
-                <ThumbsUp size={11} />
+              <span className="badge border border-white/10 bg-black/60 text-zinc-100 backdrop-blur-md">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    scorePercent >= 50 ? "bg-emerald-400" : "bg-rose-400"
+                  }`}
+                />
                 匹配 {scorePercent}%
               </span>
             )}
             {isStrong && (
-              <span className="badge bg-amber-400 text-slate-900 shadow">
+              <span className="badge border border-amber-400/40 bg-black/60 text-amber-300 backdrop-blur-md">
                 <Star size={11} fill="currentColor" />
                 神作
               </span>
@@ -196,10 +196,10 @@ function DeckCard({
                 return (
                   <span
                     key={`${reason.feature}-${index}`}
-                    className={`max-w-[10.5rem] truncate rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                    className={`max-w-[10.5rem] truncate rounded-full px-2 py-0.5 text-[10px] font-medium backdrop-blur-sm ${
                       reason.weight >= 0
-                        ? "bg-emerald-500/25 text-emerald-100"
-                        : "bg-rose-500/25 text-rose-100"
+                        ? "bg-emerald-500/20 text-emerald-200"
+                        : "bg-rose-500/20 text-rose-200"
                     }`}
                     title={`${reason.feature} (${reason.weight >= 0 ? "+" : ""}${reason.weight.toFixed(2)})`}
                   >
@@ -243,7 +243,7 @@ function DeckCard({
         <div className="mt-3 flex justify-end">
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition active:scale-95"
+            className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/55 px-3 py-1.5 text-xs font-semibold text-zinc-100 backdrop-blur-md transition hover:border-amber-400/40 hover:text-amber-300 active:scale-95"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={() => onOpenDetail(item)}
           >
@@ -528,7 +528,7 @@ export function MobileSwipeDeck({
                     )}
                     {stamps.skip > 0 && (
                       <div
-                        className="pointer-events-none absolute bottom-36 left-1/2 z-20 -translate-x-1/2 rotate-3 rounded-xl border-4 border-sky-300 bg-sky-500/15 px-4 py-1.5 text-2xl font-black tracking-widest text-sky-200 shadow-lg"
+                        className="pointer-events-none absolute bottom-36 left-1/2 z-20 -translate-x-1/2 rotate-3 rounded-xl border-4 border-zinc-300 bg-zinc-500/15 px-4 py-1.5 text-2xl font-black tracking-widest text-zinc-200 shadow-lg"
                         style={{ opacity: stamps.skip }}
                       >
                         跳过 <span className="text-sm tracking-normal">SKIP</span>
@@ -541,7 +541,7 @@ export function MobileSwipeDeck({
           })}
       </div>
 
-      <p className="mt-3 text-center text-[11px] text-slate-400 dark:text-slate-500">
+      <p className="mt-3 text-center text-[11px] text-zinc-500 dark:text-zinc-500">
         右滑喜欢 · 左滑不喜欢 · 上滑神作 · 下滑跳过 · 轻点左右切图
       </p>
 
@@ -550,7 +550,7 @@ export function MobileSwipeDeck({
           type="button"
           aria-label="撤销"
           title="撤销"
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-amber-500 shadow-md transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-black/[0.06] bg-white text-amber-500 shadow-md transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.08] dark:bg-[#121216] dark:text-amber-400"
           disabled={!canUndo || busy}
           onClick={onUndo}
         >
@@ -560,7 +560,7 @@ export function MobileSwipeDeck({
           type="button"
           aria-label="不喜欢"
           title="不喜欢"
-          className="flex h-14 w-14 items-center justify-center rounded-full border border-rose-200 bg-white text-rose-500 shadow-lg transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-500/40 dark:bg-slate-900"
+          className="flex h-14 w-14 items-center justify-center rounded-full border border-rose-200 bg-white text-rose-500 shadow-lg transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-500/30 dark:bg-[#121216] dark:text-rose-400"
           disabled={!top || busy}
           onClick={() => triggerFly("left")}
         >
@@ -570,7 +570,7 @@ export function MobileSwipeDeck({
           type="button"
           aria-label="跳过"
           title="跳过"
-          className="flex h-14 w-14 items-center justify-center rounded-full border border-sky-200 bg-white text-sky-600 shadow-lg transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 dark:border-sky-500/40 dark:bg-slate-900 dark:text-sky-400"
+          className="flex h-14 w-14 items-center justify-center rounded-full border border-black/[0.06] bg-white text-zinc-600 shadow-lg transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.1] dark:bg-[#121216] dark:text-zinc-300"
           disabled={!top || busy}
           onClick={() => triggerFly("down")}
         >
@@ -580,7 +580,7 @@ export function MobileSwipeDeck({
           type="button"
           aria-label="神作强推"
           title="神作强推"
-          className="flex h-14 w-14 items-center justify-center rounded-full border border-amber-300 bg-white text-amber-500 shadow-lg transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 dark:border-amber-400/50 dark:bg-slate-900 dark:text-amber-400"
+          className="flex h-14 w-14 items-center justify-center rounded-full border border-amber-300 bg-white text-amber-500 shadow-lg transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 dark:border-amber-400/40 dark:bg-[#121216] dark:text-amber-400"
           disabled={!top || busy}
           onClick={() => triggerFly("up")}
         >
@@ -590,7 +590,7 @@ export function MobileSwipeDeck({
           type="button"
           aria-label="喜欢"
           title="喜欢"
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/20 transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
           disabled={!top || busy}
           onClick={() => triggerFly("right")}
         >

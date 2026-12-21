@@ -44,10 +44,10 @@ import {
 import { errorMessage, formatDateTime, formatPercent } from "../lib/utils";
 
 const CHART_COLORS = {
-  precision: "#38bdf8",
-  recall: "#34d399",
-  f1: "#818cf8",
-  roc_auc: "#f472b6",
+  precision: "#F59E0B",
+  recall: "#10B981",
+  f1: "#F43F5E",
+  roc_auc: "#A1A1AA",
 };
 
 function metricValue(value: number | null | undefined): number | null {
@@ -169,14 +169,14 @@ export function ModelPage() {
               value={formatPercent(active?.f1, 1)}
               hint={`样本 ${active?.sample_count ?? 0} 条`}
               icon={TrendingUp}
-              accent="text-violet-500"
+              accent="text-amber-500"
             />
             <StatCard
               label="ROC-AUC"
               value={formatPercent(active?.roc_auc, 2)}
               hint={`Precision ${formatPercent(active?.precision, 1)}`}
               icon={FlaskConical}
-              accent="text-sky-500"
+              accent="text-emerald-500"
             />
             <StatCard
               label="历史版本"
@@ -196,57 +196,57 @@ export function ModelPage() {
             }
           >
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-zinc-200 p-3 dark:border-white/[0.10]">
+                <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <ImageIcon size={13} /> 封面视觉特征
                 </p>
-                <p className="mt-1 flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-white">
+                <p className="mt-1 flex items-center gap-2 text-sm font-semibold text-zinc-800 dark:text-white">
                   <span
                     className={`badge ${
                       visualEnabled
                         ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
-                        : "bg-slate-500/10 text-slate-500 dark:text-slate-400"
+                        : "bg-zinc-500/10 text-zinc-500 dark:text-zinc-400"
                     }`}
                   >
                     {visualEnabled ? "已启用" : "未启用"}
                   </span>
                   {visualEnabled && (
-                    <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">
                       {visualDim} 维
                     </span>
                   )}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="mt-1 text-[11px] text-zinc-400">
                   视觉样本覆盖率 {formatPercent(visualCoverage, 1)}
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-zinc-200 p-3 dark:border-white/[0.10]">
+                <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <Tags size={13} /> 外部标签融合
                 </p>
                 <p className="mt-1">
                   <span
                     className={`badge ${
                       externalTagsEnabled
-                        ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
-                        : "bg-slate-500/10 text-slate-500 dark:text-slate-400"
+                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-300"
+                        : "bg-zinc-500/10 text-zinc-500 dark:text-zinc-400"
                     }`}
                   >
                     {externalTagsEnabled ? "已融合" : "未启用"}
                   </span>
                 </p>
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="mt-1 text-[11px] text-zinc-400">
                   ext: 命名空间外部平台与标签特征
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-zinc-200 p-3 dark:border-white/[0.10]">
+                <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <SkipForward size={13} /> 隐式跳过弱负样本
                 </p>
-                <p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
+                <p className="mt-1 text-lg font-bold text-zinc-800 dark:text-white">
                   {skipNegativeCount}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="mt-1 text-[11px] text-zinc-400">
                   低权重弱负反馈参与训练
                 </p>
               </div>
@@ -258,10 +258,10 @@ export function ModelPage() {
               title="训练与重算"
               description="训练在后台任务队列中执行，不阻塞当前请求。"
             >
-              <label className="mb-4 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+              <label className="mb-4 flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 accent-indigo-500"
+                  className="h-4 w-4 accent-amber-500"
                   checked={autoRecompute}
                   onChange={(event) => setAutoRecompute(event.target.checked)}
                 />
@@ -291,7 +291,7 @@ export function ModelPage() {
                   重算历史推荐
                 </button>
               </div>
-              <p className="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              <p className="mt-3 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
                 训练至少需要 50 条已打标样本，且正负类各不少于 5 条；候选模型为
                 LogisticRegression、HistGradientBoosting 与 ComplementNB。
               </p>
@@ -302,26 +302,26 @@ export function ModelPage() {
               description="每次训练后的交叉验证指标（百分比）。"
             >
               {chartData.length === 0 ? (
-                <div className="flex h-56 items-center justify-center text-sm text-slate-500">
+                <div className="flex h-56 items-center justify-center text-sm text-zinc-500">
                   暂无训练记录
                 </div>
               ) : (
                 <div className="h-56 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={chartData} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#33415533" />
-                      <XAxis dataKey="version" tick={{ fontSize: 10, fill: "#94a3b8" }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                      <XAxis dataKey="version" tick={{ fontSize: 10, fill: "#A1A1AA" }} />
                       <YAxis
                         domain={[0, 100]}
-                        tick={{ fontSize: 10, fill: "#94a3b8" }}
+                        tick={{ fontSize: 10, fill: "#A1A1AA" }}
                         unit="%"
                       />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#0f172a",
-                          border: "1px solid #334155",
+                          backgroundColor: "#121216",
+                          border: "1px solid rgba(255,255,255,0.1)",
                           borderRadius: 12,
-                          color: "#e2e8f0",
+                          color: "#E4E4E7",
                           fontSize: 12,
                         }}
                         formatter={(value) => `${value}%`}
@@ -381,7 +381,7 @@ export function ModelPage() {
             }
           >
             {candidates.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">暂无候选模型指标</p>
+              <p className="py-6 text-center text-sm text-zinc-500">暂无候选模型指标</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="table-base min-w-[720px]">
@@ -399,10 +399,10 @@ export function ModelPage() {
                   <tbody>
                     {candidates.map((candidate: CandidateMetrics) => (
                       <tr key={candidate.name}>
-                        <td className="font-medium text-slate-800 dark:text-slate-100">
+                        <td className="font-medium text-zinc-800 dark:text-zinc-100">
                           {candidate.name}
                         </td>
-                        <td className="text-slate-500 dark:text-slate-400">{candidate.model}</td>
+                        <td className="text-zinc-500 dark:text-zinc-400">{candidate.model}</td>
                         <td>{formatPercent(candidate.precision, 2)}</td>
                         <td>{formatPercent(candidate.recall, 2)}</td>
                         <td>{formatPercent(candidate.f1, 2)}</td>
@@ -417,7 +417,7 @@ export function ModelPage() {
                               已选择
                             </span>
                           ) : (
-                            <span className="badge bg-slate-500/10 text-slate-500">候选</span>
+                            <span className="badge bg-zinc-500/10 text-zinc-500">候选</span>
                           )}
                         </td>
                       </tr>
@@ -456,19 +456,19 @@ export function ModelPage() {
                   <tbody>
                     {models.map((model) => (
                       <tr key={model.id}>
-                        <td className="font-mono text-xs text-slate-800 dark:text-slate-100">
+                        <td className="font-mono text-xs text-zinc-800 dark:text-zinc-100">
                           {model.version}
                         </td>
-                        <td className="text-slate-500 dark:text-slate-400">{model.name}</td>
+                        <td className="text-zinc-500 dark:text-zinc-400">{model.name}</td>
                         <td>
                           {model.sample_count}
-                          <span className="ml-1 text-[11px] text-slate-400">
+                          <span className="ml-1 text-[11px] text-zinc-400">
                             ({model.positive_count}+/{model.negative_count}-)
                           </span>
                         </td>
                         <td>{formatPercent(model.f1, 2)}</td>
                         <td>{formatPercent(model.roc_auc, 2)}</td>
-                        <td className="text-xs text-slate-500 dark:text-slate-400">
+                        <td className="text-xs text-zinc-500 dark:text-zinc-400">
                           {formatDateTime(model.created_at)}
                         </td>
                         <td>
@@ -478,7 +478,7 @@ export function ModelPage() {
                               激活中
                             </span>
                           ) : (
-                            <span className="badge bg-slate-500/10 text-slate-500">历史</span>
+                            <span className="badge bg-zinc-500/10 text-zinc-500">历史</span>
                           )}
                         </td>
                         <td>

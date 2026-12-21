@@ -6,7 +6,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
     const key = `${keyPrefix}-${index}`;
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={key} className="font-semibold text-slate-900 dark:text-white">
+        <strong key={key} className="font-semibold text-zinc-900 dark:text-white">
           {part.slice(2, -2)}
         </strong>
       );
@@ -15,7 +15,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       return (
         <code
           key={key}
-          className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em] text-indigo-600 dark:bg-slate-800 dark:text-indigo-300"
+          className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[0.9em] text-amber-600 dark:bg-[#1A1A20] dark:text-amber-300"
         >
           {part.slice(1, -1)}
         </code>
@@ -39,7 +39,7 @@ export function MarkdownReport({ markdown }: { markdown: string }) {
         {listItems.map((item, index) => (
           <li
             key={`li-${listKey}-${index}`}
-            className="list-disc text-sm leading-6 text-slate-600 dark:text-slate-300"
+            className="list-disc text-sm leading-6 text-zinc-600 dark:text-zinc-300"
           >
             {renderInline(item, `li-${listKey}-${index}`)}
           </li>
@@ -65,7 +65,7 @@ export function MarkdownReport({ markdown }: { markdown: string }) {
         blocks.push(
           <h2
             key={`h-${lineIndex}`}
-            className="mb-3 text-xl font-bold text-slate-900 dark:text-white"
+            className="mb-3 text-xl font-bold text-zinc-900 dark:text-white"
           >
             {content}
           </h2>,
@@ -74,7 +74,7 @@ export function MarkdownReport({ markdown }: { markdown: string }) {
         blocks.push(
           <h3
             key={`h-${lineIndex}`}
-            className="mb-2 mt-4 text-base font-semibold text-slate-900 dark:text-white"
+            className="mb-2 mt-4 text-base font-semibold text-zinc-900 dark:text-white"
           >
             {content}
           </h3>,
@@ -83,7 +83,7 @@ export function MarkdownReport({ markdown }: { markdown: string }) {
         blocks.push(
           <h4
             key={`h-${lineIndex}`}
-            className="mb-1.5 mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100"
+            className="mb-1.5 mt-3 text-sm font-semibold text-zinc-800 dark:text-zinc-100"
           >
             {content}
           </h4>,
@@ -96,7 +96,7 @@ export function MarkdownReport({ markdown }: { markdown: string }) {
       blocks.push(
         <blockquote
           key={`q-${lineIndex}`}
-          className="my-2 border-l-2 border-indigo-400/60 pl-3 text-xs italic text-slate-500 dark:text-slate-400"
+          className="my-2 border-l-2 border-amber-400/60 pl-3 text-xs italic text-zinc-500 dark:text-zinc-400"
         >
           {renderInline(trimmed.replace(/^>\s?/, ""), `q-${lineIndex}`)}
         </blockquote>,
@@ -118,7 +118,7 @@ export function MarkdownReport({ markdown }: { markdown: string }) {
       blocks.push(
         <hr
           key={`hr-${lineIndex}`}
-          className="my-3 border-slate-200 dark:border-slate-700"
+          className="my-3 border-zinc-200 dark:border-white/[0.10]"
         />,
       );
       return;
@@ -127,7 +127,7 @@ export function MarkdownReport({ markdown }: { markdown: string }) {
     blocks.push(
       <p
         key={`p-${lineIndex}`}
-        className="my-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300"
+        className="my-1.5 text-sm leading-6 text-zinc-600 dark:text-zinc-300"
       >
         {renderInline(trimmed, `p-${lineIndex}`)}
       </p>,

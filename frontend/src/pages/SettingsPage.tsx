@@ -577,10 +577,10 @@ export function SettingsPage() {
                 />
               </div>
               <div className="flex items-end">
-                <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 accent-indigo-500"
+                    className="h-4 w-4 accent-amber-500"
                     checked={form.existmagCookie}
                     onChange={(event) => update("existmagCookie", event.target.checked)}
                   />
@@ -610,7 +610,7 @@ export function SettingsPage() {
                     保存并测试
                   </button>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
                   显示 *** 表示已保存密钥；测试会先保存当前全部配置再发起请求。
                 </p>
               </div>
@@ -663,7 +663,7 @@ export function SettingsPage() {
                 )}
                 保存并测试全部镜像
               </button>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 并发探测主站与所有备用镜像，自动叠加当前代理配置。
               </span>
             </div>
@@ -744,7 +744,7 @@ export function SettingsPage() {
                     value={form.stopAfterExisting}
                     onChange={(event) => update("stopAfterExisting", event.target.value)}
                   />
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
                     0 表示不提前停止
                   </p>
                 </div>
@@ -771,10 +771,10 @@ export function SettingsPage() {
                   />
                 </div>
               </div>
-              <label className="mt-4 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+              <label className="mt-4 flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 accent-indigo-500"
+                  className="h-4 w-4 accent-amber-500"
                   checked={form.schedulerEnabled}
                   onChange={(event) => update("schedulerEnabled", event.target.checked)}
                 />
@@ -842,15 +842,15 @@ export function SettingsPage() {
                   />
                 </div>
               </div>
-              <div className="mt-4 flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-900/60 dark:text-slate-300">
-                <Gauge size={16} className="shrink-0 text-indigo-500" />
+              <div className="mt-4 flex items-center gap-2 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-[#121216]/60 dark:text-zinc-300">
+                <Gauge size={16} className="shrink-0 text-amber-500" />
                 阈值越高推荐越少但更精准；当前 {Math.round(toNumber(form.recommendThreshold) * 100) || 0}%
               </div>
               <div className="mt-4 space-y-3">
-                <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 accent-indigo-500"
+                    className="h-4 w-4 accent-amber-500"
                     checked={form.autoRecommendAfterCrawl}
                     onChange={(event) =>
                       update("autoRecommendAfterCrawl", event.target.checked)
@@ -858,10 +858,10 @@ export function SettingsPage() {
                   />
                   抓取完成后自动生成推荐
                 </label>
-                <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 accent-indigo-500"
+                    className="h-4 w-4 accent-amber-500"
                     checked={form.autoRetrainEnabled}
                     onChange={(event) =>
                       update("autoRetrainEnabled", event.target.checked)
@@ -870,10 +870,10 @@ export function SettingsPage() {
                   累计新评分达到阈值后自动重训模型
                 </label>
               </div>
-              <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+              <p className="mt-2 text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
                 半衰期越小，旧评分在训练与交叉验证中的权重衰减越快；默认 180 天权重减半。
               </p>
-              <div className="mt-4 flex items-start gap-2 rounded-xl border border-indigo-200/60 bg-indigo-50 p-3 text-xs leading-5 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+              <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200/60 bg-amber-50 p-3 text-xs leading-5 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
                 <BrainCircuit size={15} className="mt-0.5 shrink-0" />
                 训练与推荐均在后台任务队列执行，可前往任务中心查看进度。
               </div>
@@ -978,7 +978,7 @@ export function SettingsPage() {
                 />
               </div>
             </div>
-            <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+            <p className="mt-2 text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
               配置 Embedding Endpoint 后，封面视觉索引会优先调用外部多模态接口；单张失败会自动降级回本地 83 维特征。
             </p>
 
@@ -1013,7 +1013,7 @@ export function SettingsPage() {
               </div>
             )}
 
-            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-zinc-100 pt-4 dark:border-white/[0.07]">
               <button
                 type="button"
                 className="btn-secondary"
@@ -1027,11 +1027,11 @@ export function SettingsPage() {
                 )}
                 构建封面视觉索引
               </button>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 为已缓存的封面提取本地 HSV + 空间颜色矩 + 梯度方向视觉向量，用于「画风」与「混合」相似作品。
               </span>
               {visualJobId !== null && (
-                <span className="badge bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                <span className="badge bg-amber-500/10 text-amber-700 dark:text-amber-300">
                   任务 #{visualJobId} 已提交
                 </span>
               )}
@@ -1042,10 +1042,10 @@ export function SettingsPage() {
             title="推送通知"
             description="抓取与推荐任务完成后推送摘要；支持通用 Webhook、Telegram、Bark 与企业微信。"
           >
-            <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-indigo-500"
+                className="h-4 w-4 accent-amber-500"
                 checked={form.notifyEnabled}
                 onChange={(event) => update("notifyEnabled", event.target.checked)}
               />
@@ -1123,7 +1123,7 @@ export function SettingsPage() {
                 )}
                 保存并发送测试通知
               </button>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 敏感地址与 Token 在接口中以 *** 遮罩；测试会先保存当前全部配置。
               </span>
             </div>
@@ -1202,7 +1202,7 @@ export function SettingsPage() {
                 导出评分 JSON
               </button>
             </div>
-            <p className="mt-3 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+            <p className="mt-3 text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
               导出字段：fanhao、title、rate_type、rate_value、score、rated_at、tags。
             </p>
           </SectionCard>
@@ -1212,49 +1212,49 @@ export function SettingsPage() {
             description="监控 SQLite 数据库、封面缓存、样品图缓存与任务记录占用；超过阈值时按 LRU 自动清理旧图片。"
           >
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-zinc-200 p-3 dark:border-white/[0.10]">
+                <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <Database size={13} /> SQLite 数据库
                 </p>
-                <p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
+                <p className="mt-1 text-lg font-bold text-zinc-800 dark:text-white">
                   {formatBytes(storageStats.data?.database_bytes ?? 0)}
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-zinc-200 p-3 dark:border-white/[0.10]">
+                <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <ImageIcon size={13} /> 封面缓存
                 </p>
-                <p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
+                <p className="mt-1 text-lg font-bold text-zinc-800 dark:text-white">
                   {formatBytes(storageStats.data?.cover_cache_bytes ?? 0)}
                 </p>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-[10px] text-zinc-400">
                   {storageStats.data?.cover_cache_count ?? 0} 个文件
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-zinc-200 p-3 dark:border-white/[0.10]">
+                <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <ImageIcon size={13} /> 剧照缓存
                 </p>
-                <p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
+                <p className="mt-1 text-lg font-bold text-zinc-800 dark:text-white">
                   {formatBytes(storageStats.data?.sample_cache_bytes ?? 0)}
                 </p>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-[10px] text-zinc-400">
                   {storageStats.data?.sample_cache_count ?? 0} 个文件
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-zinc-200 p-3 dark:border-white/[0.10]">
+                <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <Clock3 size={13} /> 任务记录
                 </p>
-                <p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
+                <p className="mt-1 text-lg font-bold text-zinc-800 dark:text-white">
                   {storageStats.data?.task_count ?? 0} 条
                 </p>
               </div>
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/10">
-                <p className="flex items-center gap-1.5 text-[11px] text-indigo-600 dark:text-indigo-300">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+                <p className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-300">
                   <HardDrive size={13} /> 合计占用
                 </p>
-                <p className="mt-1 text-lg font-bold text-indigo-700 dark:text-indigo-200">
+                <p className="mt-1 text-lg font-bold text-amber-700 dark:text-amber-200">
                   {formatBytes(storageStats.data?.total_bytes ?? 0)}
                 </p>
               </div>
@@ -1294,10 +1294,10 @@ export function SettingsPage() {
                 />
               </div>
               <div className="flex items-end">
-                <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 accent-indigo-500"
+                    className="h-4 w-4 accent-amber-500"
                     checked={form.maintenanceEnabled}
                     onChange={(event) =>
                       update("maintenanceEnabled", event.target.checked)
@@ -1322,7 +1322,7 @@ export function SettingsPage() {
                 )}
                 立即执行清理
               </button>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 按文件修改时间从旧到新淘汰封面与样品图，直至低于上限的 90%，并清理超期任务记录。
               </span>
             </div>
@@ -1392,7 +1392,7 @@ export function SettingsPage() {
             />
           </div>
           <div className="flex items-center justify-between gap-3 lg:col-span-3">
-            <span className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
               <ShieldCheck size={13} />
               至少 6 位，且不能与当前密码相同
             </span>
@@ -1419,10 +1419,10 @@ export function SettingsPage() {
       >
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
+            <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
               切后台自动模糊
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               默认移动端开启、桌面端关闭，可随时手动切换。
             </p>
           </div>
@@ -1432,7 +1432,7 @@ export function SettingsPage() {
             aria-checked={autoBlurOnHide}
             aria-label="切后台自动模糊"
             className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-              autoBlurOnHide ? "bg-indigo-500" : "bg-slate-300 dark:bg-slate-700"
+              autoBlurOnHide ? "bg-amber-500" : "bg-zinc-300 dark:bg-zinc-700"
             }`}
             onClick={toggleAutoBlurOnHide}
           >
@@ -1482,7 +1482,7 @@ export function SettingsPage() {
               新 Token 已生成，请立即复制保存（关闭后无法再次查看明文）：
             </p>
             <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-white/80 px-2 py-1.5 font-mono text-[11px] dark:bg-slate-900/60">
+              <code className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-white/80 px-2 py-1.5 font-mono text-[11px] dark:bg-[#121216]/60">
                 {createdToken.token}
               </code>
               <button
@@ -1499,28 +1499,28 @@ export function SettingsPage() {
 
         <div className="mt-4 space-y-2">
           {tokensQuery.isLoading ? (
-            <p className="text-xs text-slate-400">加载 Token 列表…</p>
+            <p className="text-xs text-zinc-400">加载 Token 列表…</p>
           ) : (tokensQuery.data?.length ?? 0) === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-400 dark:border-slate-700">
+            <p className="rounded-xl border border-dashed border-zinc-200 px-3 py-4 text-center text-xs text-zinc-400 dark:border-white/[0.10]">
               暂无有效 API Token
             </p>
           ) : (
             tokensQuery.data?.map((token) => (
               <div
                 key={token.id}
-                className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700"
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 px-3 py-2 text-xs dark:border-white/[0.10]"
               >
-                <KeyRound size={14} className="text-indigo-500" />
-                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                <KeyRound size={14} className="text-amber-500" />
+                <span className="font-semibold text-zinc-700 dark:text-zinc-200">
                   {token.name}
                 </span>
-                <span className="font-mono text-slate-500 dark:text-slate-400">
+                <span className="font-mono text-zinc-500 dark:text-zinc-400">
                   {token.token_prefix}…
                 </span>
-                <span className="badge bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                <span className="badge bg-zinc-100 text-zinc-500 dark:bg-[#1A1A20] dark:text-zinc-400">
                   {token.scopes}
                 </span>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-[10px] text-zinc-400">
                   创建 {formatDateTime(token.created_at)}
                   {token.last_used_at
                     ? ` · 最近使用 ${formatDateTime(token.last_used_at)}`
@@ -1528,7 +1528,7 @@ export function SettingsPage() {
                 </span>
                 <button
                   type="button"
-                  className="ml-auto rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-500"
+                  className="ml-auto rounded-lg p-1.5 text-zinc-400 transition hover:bg-rose-500/10 hover:text-rose-500"
                   title="撤销 Token"
                   disabled={revokeToken.isPending}
                   onClick={() => void handleRevokeToken(token.id)}
@@ -1547,15 +1547,15 @@ export function SettingsPage() {
         className="mt-5"
       >
         {loginHistory.isLoading ? (
-          <p className="text-xs text-slate-400">加载登录记录…</p>
+          <p className="text-xs text-zinc-400">加载登录记录…</p>
         ) : (loginHistory.data?.length ?? 0) === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-400 dark:border-slate-700">
+          <p className="rounded-xl border border-dashed border-zinc-200 px-3 py-4 text-center text-xs text-zinc-400 dark:border-white/[0.10]">
             暂无登录记录
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="text-[11px] uppercase tracking-wide text-slate-400">
+              <thead className="text-[11px] uppercase tracking-wide text-zinc-400">
                 <tr>
                   <th className="px-2 py-1.5 font-medium">时间</th>
                   <th className="px-2 py-1.5 font-medium">IP</th>
@@ -1567,15 +1567,15 @@ export function SettingsPage() {
                 {loginHistory.data?.map((attempt) => (
                   <tr
                     key={attempt.id}
-                    className="border-t border-slate-100 dark:border-slate-800"
+                    className="border-t border-zinc-100 dark:border-white/[0.07]"
                   >
-                    <td className="whitespace-nowrap px-2 py-1.5 text-slate-500 dark:text-slate-400">
+                    <td className="whitespace-nowrap px-2 py-1.5 text-zinc-500 dark:text-zinc-400">
                       {formatDateTime(attempt.created_at)}
                     </td>
-                    <td className="px-2 py-1.5 font-mono text-slate-600 dark:text-slate-300">
+                    <td className="px-2 py-1.5 font-mono text-zinc-600 dark:text-zinc-300">
                       {attempt.ip}
                     </td>
-                    <td className="px-2 py-1.5 text-slate-600 dark:text-slate-300">
+                    <td className="px-2 py-1.5 text-zinc-600 dark:text-zinc-300">
                       {attempt.username}
                     </td>
                     <td className="px-2 py-1.5">

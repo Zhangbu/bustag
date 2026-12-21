@@ -30,16 +30,14 @@ import {
 import { errorMessage } from "../lib/utils";
 
 const COLOR_OPTIONS = [
-  { value: "indigo", label: "靛蓝", dot: "bg-indigo-500" },
-  { value: "emerald", label: "翠绿", dot: "bg-emerald-500" },
-  { value: "amber", label: "琥珀", dot: "bg-amber-500" },
-  { value: "rose", label: "玫红", dot: "bg-rose-500" },
-  { value: "sky", label: "天蓝", dot: "bg-sky-500" },
-  { value: "violet", label: "紫罗兰", dot: "bg-violet-500" },
+  { value: "amber", label: "暖金", dot: "bg-amber-500" },
+  { value: "emerald", label: "翡翠", dot: "bg-emerald-500" },
+  { value: "rose", label: "珊瑚", dot: "bg-rose-500" },
+  { value: "zinc", label: "银幕灰", dot: "bg-zinc-500" },
 ];
 
 function colorDot(color: string): string {
-  return COLOR_OPTIONS.find((option) => option.value === color)?.dot ?? "bg-indigo-500";
+  return COLOR_OPTIONS.find((option) => option.value === color)?.dot ?? "bg-amber-500";
 }
 
 export function CollectionsPage() {
@@ -56,7 +54,7 @@ export function CollectionsPage() {
   const [editing, setEditing] = useState<CollectionRead | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [color, setColor] = useState("indigo");
+  const [color, setColor] = useState("amber");
 
   const collectionList = collections.data ?? [];
   const selected =
@@ -79,7 +77,7 @@ export function CollectionsPage() {
     setEditing(null);
     setName("");
     setDescription("");
-    setColor("indigo");
+    setColor("amber");
     setModalOpen(true);
   };
 
@@ -195,8 +193,8 @@ export function CollectionsPage() {
                       key={collection.id}
                       className={`group flex items-center gap-1 rounded-xl border px-2 py-1.5 transition ${
                         active
-                          ? "border-indigo-300 bg-indigo-50 dark:border-indigo-500/40 dark:bg-indigo-500/10"
-                          : "border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                          ? "border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10"
+                          : "border-transparent hover:bg-zinc-50 dark:hover:bg-white/[0.05]"
                       }`}
                     >
                       <button
@@ -211,23 +209,23 @@ export function CollectionsPage() {
                           size={15}
                           className={
                             active
-                              ? "text-indigo-600 dark:text-indigo-300"
-                              : "text-slate-400"
+                              ? "text-amber-600 dark:text-amber-300"
+                              : "text-zinc-400"
                           }
                         />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
-                            <span className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">
+                            <span className="truncate text-sm font-medium text-zinc-800 dark:text-zinc-100">
                               {collection.name}
                             </span>
                             {collection.is_system && (
-                              <span className="badge bg-slate-200/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                              <span className="badge bg-zinc-200/70 text-zinc-500 dark:bg-[#1A1A20] dark:text-zinc-400">
                                 系统
                               </span>
                             )}
                           </span>
                           {collection.description && (
-                            <span className="block truncate text-[10px] text-slate-400">
+                            <span className="block truncate text-[10px] text-zinc-400">
                               {collection.description}
                             </span>
                           )}
@@ -235,13 +233,13 @@ export function CollectionsPage() {
                         <span
                           className={`h-2.5 w-2.5 shrink-0 rounded-full ${colorDot(collection.color)}`}
                         />
-                        <span className="shrink-0 text-[11px] text-slate-400">
+                        <span className="shrink-0 text-[11px] text-zinc-400">
                           {collection.item_count}
                         </span>
                       </button>
                       <button
                         type="button"
-                        className="rounded-lg p-1 text-slate-400 transition hover:bg-indigo-500/10 hover:text-indigo-500"
+                        className="rounded-lg p-1 text-zinc-400 transition hover:bg-amber-500/10 hover:text-amber-500"
                         title="编辑收藏夹"
                         onClick={() => openEdit(collection)}
                       >
@@ -250,7 +248,7 @@ export function CollectionsPage() {
                       {!collection.is_system && (
                         <button
                           type="button"
-                          className="rounded-lg p-1 text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-500"
+                          className="rounded-lg p-1 text-zinc-400 transition hover:bg-rose-500/10 hover:text-rose-500"
                           title="删除收藏夹"
                           disabled={deleteCollection.isPending}
                           onClick={() => void handleDeleteCollection(collection)}
@@ -276,24 +274,24 @@ export function CollectionsPage() {
               <>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
+                    <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900 dark:text-white">
                       <span
                         className={`h-3 w-3 rounded-full ${colorDot(selected.color)}`}
                       />
                       {selected.name}
                       {selected.is_system && (
-                        <span className="badge bg-slate-200/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                        <span className="badge bg-zinc-200/70 text-zinc-500 dark:bg-[#1A1A20] dark:text-zinc-400">
                           系统内置
                         </span>
                       )}
                     </h2>
                     {selected.description && (
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                         {selected.description}
                       </p>
                     )}
                   </div>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
                     共 {itemsQuery.data?.total ?? selected.item_count} 部作品
                   </span>
                 </div>
@@ -322,7 +320,7 @@ export function CollectionsPage() {
                   />
                 ) : (
                   <>
-                    <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                       {itemsQuery.data?.items.map((item) => (
                         <ItemCard
                           key={item.id}
@@ -388,8 +386,8 @@ export function CollectionsPage() {
                   type="button"
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
                     color === option.value
-                      ? "border-indigo-400 bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300"
-                      : "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400"
+                      ? "border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                      : "border-zinc-200 text-zinc-500 dark:border-white/[0.10] dark:text-zinc-400"
                   }`}
                   onClick={() => setColor(option.value)}
                 >

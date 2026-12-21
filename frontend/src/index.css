@@ -13,62 +13,71 @@
   }
 
   body {
-    @apply min-h-screen bg-slate-100 font-sans text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+    @apply min-h-screen bg-[#F5F5F7] font-sans text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100;
+  }
+
+  .dark body {
+    background-image: radial-gradient(
+      ellipse 70% 35% at 50% -8%,
+      rgba(245, 158, 11, 0.07),
+      transparent
+    );
+    background-repeat: no-repeat;
   }
 
   ::selection {
-    @apply bg-indigo-500/30;
+    @apply bg-amber-500/30;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-slate-400) transparent;
+    scrollbar-color: var(--color-zinc-400) transparent;
   }
 
   .dark * {
-    scrollbar-color: var(--color-slate-700) transparent;
+    scrollbar-color: var(--color-zinc-700) transparent;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/80;
+    @apply rounded-2xl border border-black/[0.06] bg-white shadow-sm dark:border-white/[0.07] dark:bg-[#121216];
   }
 
   .card-hover {
-    @apply transition duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg dark:hover:border-indigo-500/50;
+    @apply transition duration-300 hover:-translate-y-0.5 hover:border-amber-500/30 hover:shadow-xl hover:shadow-black/30 dark:hover:border-amber-400/30;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-sm font-semibold text-zinc-950 shadow-sm shadow-amber-500/20 transition hover:bg-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500/60 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/60 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-zinc-100;
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-rose-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-500/15 px-3.5 py-2 text-sm font-medium text-rose-600 transition hover:bg-rose-500/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-400;
   }
 
   .btn-success {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/15 px-3.5 py-2 text-sm font-medium text-emerald-600 transition hover:bg-emerald-500/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-emerald-400;
   }
 
   .input {
-    @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500;
+    @apply w-full rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none transition placeholder:text-zinc-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-white/[0.07] dark:bg-[#1A1A20] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-amber-400/60;
   }
 
   .label {
-    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400;
+    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400;
   }
 
   .badge {
@@ -76,11 +85,11 @@
   }
 
   .nav-link {
-    @apply inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-slate-100;
+    @apply inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-zinc-100;
   }
 
   .nav-link-active {
-    @apply bg-indigo-600/10 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300;
+    @apply bg-amber-500/12 text-amber-600 dark:bg-amber-500/12 dark:text-amber-400;
   }
 
   .table-base {
@@ -88,11 +97,11 @@
   }
 
   .table-base thead th {
-    @apply border-b border-slate-200 py-2.5 pr-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400;
+    @apply border-b border-black/[0.06] py-2.5 pr-3 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-white/[0.07] dark:text-zinc-400;
   }
 
   .table-base tbody td {
-    @apply border-b border-slate-100 py-3 pr-3 align-top dark:border-slate-800/70;
+    @apply border-b border-black/[0.04] py-3 pr-3 align-top dark:border-white/[0.05];
   }
 
   .privacy-blur {

@@ -33,18 +33,19 @@ function ChipGroup({
 }: {
   items: TagAggregate[];
   selected: Set<string>;
-  tone: "indigo" | "emerald" | "rose";
+  tone: "amber" | "emerald" | "rose";
   onToggle: (value: string) => void;
   emptyText: string;
 }) {
   const activeClasses = {
-    indigo: "border-indigo-500 bg-indigo-600 text-white shadow-sm",
-    emerald: "border-emerald-500 bg-emerald-600 text-white shadow-sm",
-    rose: "border-rose-500 bg-rose-600 text-white shadow-sm",
+    amber: "border-amber-500 bg-amber-500 text-zinc-950 shadow-sm",
+    emerald:
+      "border-emerald-500/60 bg-emerald-500/15 text-emerald-700 shadow-sm dark:text-emerald-300",
+    rose: "border-rose-500/60 bg-rose-500/15 text-rose-700 shadow-sm dark:text-rose-300",
   }[tone];
 
   if (items.length === 0) {
-    return <p className="text-xs text-slate-400 dark:text-slate-500">{emptyText}</p>;
+    return <p className="text-xs text-zinc-400 dark:text-zinc-500">{emptyText}</p>;
   }
 
   return (
@@ -58,7 +59,7 @@ function ChipGroup({
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
               active
                 ? activeClasses
-                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-white/[0.10] dark:bg-[#121216] dark:text-zinc-300"
             }`}
             onClick={() => onToggle(item.value)}
           >
@@ -117,20 +118,20 @@ export function OnboardingWizard({
   };
 
   return (
-    <section className="mb-5 overflow-hidden rounded-2xl border border-indigo-200/70 bg-gradient-to-br from-indigo-50 via-white to-violet-50 shadow-sm dark:border-indigo-500/30 dark:from-indigo-950/40 dark:via-slate-900 dark:to-violet-950/30">
+    <section className="mb-5 overflow-hidden rounded-2xl border border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-amber-50 shadow-sm dark:border-amber-500/25 dark:from-amber-500/[0.08] dark:via-[#121216] dark:to-[#121216]">
       <button
         type="button"
         className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
         onClick={() => setCollapsed((value) => !value)}
       >
-        <span className="rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 p-2 text-white shadow">
+        <span className="rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 p-2 text-zinc-950 shadow">
           <Sparkles size={16} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-900 dark:text-white">
+          <p className="text-sm font-semibold text-zinc-900 dark:text-white">
             快速上手引导 · 告诉我们你的偏好
           </p>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
             已标注 {status.user_rated_count} / {status.min_train_samples} 条样本
             {status.has_active_model ? " · 已激活模型" : " · 先选定偏好即可生成首批推荐"}
           </p>
@@ -142,23 +143,23 @@ export function OnboardingWizard({
       </button>
 
       {!collapsed && (
-        <div className="space-y-4 border-t border-indigo-200/60 px-4 py-4 dark:border-indigo-500/20">
+        <div className="space-y-4 border-t border-amber-200/60 px-4 py-4 dark:border-amber-500/20">
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
               <ThumbsUp size={13} className="text-emerald-500" />
               喜欢的演员（白名单）
             </p>
             <ChipGroup
               items={status.top_stars}
               selected={likedStars}
-              tone="indigo"
+              tone="amber"
               onToggle={(value) => setLikedStars((set) => toggleValue(set, value))}
               emptyText="暂无演员标签，完成首次抓取后会出现在这里"
             />
           </div>
 
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
               <ThumbsUp size={13} className="text-emerald-500" />
               喜欢的题材（白名单）
             </p>
@@ -172,7 +173,7 @@ export function OnboardingWizard({
           </div>
 
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
               <ThumbsDown size={13} className="text-rose-500" />
               不喜欢的题材（黑名单）
             </p>
@@ -186,7 +187,7 @@ export function OnboardingWizard({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
               已选择 {totalSelected} 项 · 应用后立即生成规则与首批推荐
             </span>
             <button
