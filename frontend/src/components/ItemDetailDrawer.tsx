@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   Bookmark,
@@ -269,19 +270,16 @@ export function ItemDetailDrawer({
   const softChip =
     "badge bg-zinc-100 text-zinc-600 dark:bg-white/[0.05] dark:text-zinc-400";
 
-  return (
+  if (!open) return null;
+
+  return createPortal(
     <>
       <div
-        className={`fixed inset-0 z-[74] bg-black/60 backdrop-blur-sm transition-opacity ${
-          open ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
+        className="fixed inset-0 z-[74] bg-black/60 backdrop-blur-sm transition-opacity opacity-100"
         onClick={onClose}
       />
       <aside
-        className={`fixed right-0 top-0 z-[75] flex h-full w-full max-w-2xl flex-col border-l border-black/[0.06] bg-white shadow-2xl transition-transform duration-300 dark:border-white/[0.07] dark:bg-[#0E0E12] ${
-          open ? "translate-x-0" : "translate-x-full"
-        }`}
-        aria-hidden={!open}
+        className="fixed right-0 top-0 z-[75] flex h-full w-full max-w-2xl translate-x-0 flex-col border-l border-black/[0.06] bg-white shadow-2xl transition-transform duration-300 dark:border-white/[0.07] dark:bg-[#0E0E12]"
       >
         <header className="flex items-center gap-2 border-b border-black/[0.06] px-4 py-3 dark:border-white/[0.07]">
           {history.length > 0 && (
@@ -767,6 +765,7 @@ export function ItemDetailDrawer({
           />
         )}
       </Modal>
-    </>
+    </>,
+    document.body,
   );
 }

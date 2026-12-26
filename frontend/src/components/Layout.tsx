@@ -311,7 +311,7 @@ export function Layout() {
       </aside>
 
       <div
-        className={`min-h-screen transition-[padding] duration-200 ${
+        className={`flex min-h-screen flex-1 flex-col transition-[padding] duration-200 ${
           collapsed ? "lg:pl-[68px]" : "lg:pl-[224px]"
         }`}
       >
@@ -399,7 +399,7 @@ export function Layout() {
           </div>
         )}
 
-        <main className="mx-auto max-w-[1600px] px-4 pb-24 pt-5 lg:px-8 lg:pb-6 lg:pt-6">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-24 pt-5 lg:px-8 lg:pb-6 lg:pt-6">
           <Outlet />
         </main>
 

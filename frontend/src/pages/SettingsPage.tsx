@@ -942,7 +942,7 @@ export function SettingsPage() {
                   }
                 />
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label className="label">多模态 Embedding Endpoint</label>
                 <input
                   className="input font-mono text-xs"
@@ -1337,8 +1337,11 @@ export function SettingsPage() {
             )}
           </SectionCard>
 
-          <div className="flex justify-end">
-            <button type="submit" className="btn-primary" disabled={save.isPending}>
+          <div className="sticky bottom-4 z-30 flex items-center justify-between gap-3 rounded-2xl border border-black/[0.06] bg-white/85 px-4 py-3 shadow-lg backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#121216]/90">
+            <span className="hidden text-xs text-zinc-500 dark:text-zinc-400 sm:block">
+              修改后点击右侧按钮统一保存全部设置
+            </span>
+            <button type="submit" className="btn-primary shrink-0" disabled={save.isPending}>
               {save.isPending ? (
                 <Loader2 size={15} className="animate-spin" />
               ) : (

@@ -426,7 +426,11 @@ export function RecommendationsPage() {
             />
             <StatCard
               label="活跃模型"
-              value={overviewData?.active_model?.version ?? "未训练"}
+              value={
+                <span className="block truncate font-mono text-base" title={overviewData?.active_model?.version}>
+                  {overviewData?.active_model?.version ?? "未训练"}
+                </span>
+              }
               hint={
                 overviewData?.active_model?.f1 != null
                   ? `F1 ${formatPercent(overviewData.active_model.f1, 1)}`

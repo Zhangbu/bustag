@@ -74,7 +74,7 @@ function TopBarChart({
     );
   }
   return (
-    <div className="h-56 w-full">
+    <div className="h-[300px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 18, left: 4, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" horizontal={false} />
@@ -82,8 +82,12 @@ function TopBarChart({
           <YAxis
             type="category"
             dataKey="value"
-            width={92}
+            width={104}
+            interval={0}
             tick={{ fontSize: 10, fill: "#A1A1AA" }}
+            tickFormatter={(value: string) =>
+              value.length > 9 ? `${value.slice(0, 9)}…` : value
+            }
           />
           <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value) => [`${value} 部`, title]} />
           <Bar dataKey="count" fill={color} radius={[0, 6, 6, 0]} barSize={12} name={title} />

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { Activity, CheckCircle2, Clock3, X, XCircle } from "lucide-react";
 
 import type { TaskJob } from "../api/types";
@@ -27,18 +28,16 @@ export function TaskDrawer({
     return rank(a) - rank(b) || b.id - a.id;
   });
 
-  return (
+  if (!open) return null;
+
+  return createPortal(
     <>
       <div
-        className={`fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm transition-opacity ${
-          open ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
+        className="fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm transition-opacity opacity-100"
         onClick={onClose}
       />
       <aside
-        className={`fixed right-0 top-0 z-[70] flex h-full w-full max-w-md flex-col border-l border-black/[0.06] bg-white shadow-2xl transition-transform duration-300 dark:border-white/[0.07] dark:bg-[#121216] ${
-          open ? "translate-x-0" : "translate-x-full"
-        }`}
+        className="fixed right-0 top-0 z-[70] flex h-full w-full max-w-md translate-x-0 flex-col border-l border-black/[0.06] bg-white shadow-2xl transition-transform duration-300 dark:border-white/[0.07] dark:bg-[#121216]"
       >
         <header className="flex items-center justify-between border-b border-black/[0.06] px-4 py-3 dark:border-white/[0.07]">
           <div className="flex items-center gap-2">
@@ -120,6 +119,7 @@ export function TaskDrawer({
           {jobs.length} 个任务 · 进度通过 SSE 实时更新
         </footer>
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }

@@ -458,7 +458,7 @@ export function ExternalPage() {
         />
       </div>
 
-      <div className="mb-5 grid gap-5 xl:grid-cols-2">
+      <div className="mb-5 grid items-start gap-5 xl:grid-cols-2">
         <SectionCard
           title="导入浏览器书签 / 历史文件"
           description="支持 Netscape 书签 HTML、通用 JSON / CSV、Chrome/Edge History SQLite 副本，自动识别格式并匹配站内番号。"
@@ -588,6 +588,72 @@ export function ExternalPage() {
         </SectionCard>
 
         <SectionCard
+          title="油猴脚本一键直推"
+          description="在 MissAV / Pornhub 页面安装 Tampermonkey 脚本：仅读取你当前浏览页面的 DOM 并在 localStorage 累积，点击悬浮按钮通过 GM_xmlhttpRequest 直接推送到本实例，不包含任何自动翻页或验证码绕过逻辑。"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-xl bg-zinc-100 p-1 dark:bg-white/[0.04]">
+              {(["missav", "pornhub"] as const).map((platform) => (
+                <button
+                  key={platform}
+                  type="button"
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    scriptPlatform === platform
+                      ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
+                      : "text-zinc-500 dark:text-zinc-400"
+                  }`}
+                  onClick={() => handleScriptPlatformChange(platform)}
+                >
+                  {platform === "missav" ? "MissAV" : "Pornhub"}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn-primary py-1.5 text-xs"
+              disabled={createToken.isPending || generateUserscript.isPending}
+              onClick={() => void generateScript(scriptPlatform, scriptToken)}
+            >
+              {createToken.isPending || generateUserscript.isPending ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <KeyRound size={14} />
+              )}
+              {scriptToken ? "重新生成脚本" : "一键创建 Token 并生成脚本"}
+            </button>
+            {scriptTokenPrefix && (
+              <span className="badge bg-emerald-500/10 font-mono text-emerald-700 dark:text-emerald-300">
+                Token 前缀 {scriptTokenPrefix}…
+              </span>
+            )}
+            <button
+              type="button"
+              className="btn-secondary py-1.5 text-xs"
+              disabled={!scriptText}
+              onClick={() => void handleCopyScript()}
+            >
+              {scriptCopied ? <CheckCircle2 size={14} /> : <Copy size={14} />}
+              {scriptCopied ? "已复制" : "一键复制脚本"}
+            </button>
+          </div>
+
+          {scriptText ? (
+            <pre className="mt-4 max-h-72 overflow-auto rounded-xl bg-zinc-950 p-3 font-mono text-[10px] leading-4 text-zinc-200">
+              {scriptText}
+            </pre>
+          ) : (
+            <p className="mt-4 rounded-xl border border-dashed border-zinc-200 px-3 py-6 text-center text-xs text-zinc-400 dark:border-white/[0.10]">
+              选择平台后点击「一键创建 Token 并生成脚本」，脚本会自动注入当前访问地址与 API Token。
+            </p>
+          )}
+
+          <div className="mt-4 rounded-xl border border-amber-200/60 bg-amber-50 p-3 text-[11px] leading-5 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+            <AlertTriangle size={13} className="mr-1 inline" />
+            合规提示：脚本只采集你当前正在浏览的页面内容，不会在后台强行翻页、不绕过验证码或 Cloudflare。请仅用于推送你有权访问的个人观看/收藏数据。
+          </div>
+        </SectionCard>
+
+        <SectionCard
           title="可选授权 Cookie 同步"
           description="使用你自己导出的 Cookie 尝试拉取个人收藏页；遇到 Cloudflare / 验证码 / 403 会立即安全中止，绝不绕过验证，请改用文件导入。"
         >
@@ -668,74 +734,134 @@ export function ExternalPage() {
             请遵守目标平台条款与当地法律，仅同步你有权访问的个人数据；遇到人机验证时系统会中止并提示使用浏览器导出文件导入。
           </div>
         </SectionCard>
-      </div>
 
-      <SectionCard
-        title="油猴脚本一键直推"
-        description="在 MissAV / Pornhub 页面安装 Tampermonkey 脚本：仅读取你当前浏览页面的 DOM 并在 localStorage 累积，点击悬浮按钮通过 GM_xmlhttpRequest 直接推送到本实例，不包含任何自动翻页或验证码绕过逻辑。"
-        className="mb-5"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl bg-zinc-100 p-1 dark:bg-white/[0.04]">
-            {(["missav", "pornhub"] as const).map((platform) => (
+        <SectionCard
+          title="外部记录转化站内评分"
+          description="将匹配到站内作品的外部收藏 / 高频观看批量转化为「喜欢」评分；默认不覆盖已有评分。"
+        >
+          <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
+            <div className="flex flex-wrap items-center gap-4 text-sm text-zinc-600 dark:text-zinc-300">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-amber-500"
+                  checked={includeFavorites}
+                  onChange={(event) => setIncludeFavorites(event.target.checked)}
+                />
+                收藏记录
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-amber-500"
+                  checked={includeWatches}
+                  onChange={(event) => setIncludeWatches(event.target.checked)}
+                />
+                高频观看
+              </label>
+              <label className="flex items-center gap-2 text-xs">
+                观看阈值
+                <input
+                  type="number"
+                  min={1}
+                  className="input w-20 py-1 text-xs"
+                  value={minWatchCount}
+                  onChange={(event) => setMinWatchCount(event.target.value)}
+                />
+              </label>
+              <label className="flex items-center gap-2 text-xs">
+                收藏强度
+                <select
+                  className="input w-24 py-1 text-xs"
+                  value={favoriteStrength}
+                  onChange={(event) => setFavoriteStrength(event.target.value)}
+                >
+                  <option value="1">普通(1)</option>
+                  <option value="2">强推(2)</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-amber-500"
+                  checked={overwriteExisting}
+                  onChange={(event) => setOverwriteExisting(event.target.checked)}
+                />
+                覆盖已有用户评分
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                key={platform}
                 type="button"
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  scriptPlatform === platform
-                    ? "bg-white text-amber-600 shadow-sm dark:bg-[#1E1E26] dark:text-amber-400"
-                    : "text-zinc-500 dark:text-zinc-400"
-                }`}
-                onClick={() => handleScriptPlatformChange(platform)}
+                className="btn-secondary py-1.5 text-xs"
+                disabled={convertRatings.isPending}
+                onClick={() => void handleConvert(true)}
               >
-                {platform === "missav" ? "MissAV" : "Pornhub"}
+                {convertRatings.isPending ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Wand2 size={14} />
+                )}
+                预览转化
               </button>
-            ))}
+              <button
+                type="button"
+                className="btn-primary py-1.5 text-xs"
+                disabled={convertRatings.isPending}
+                onClick={() => void handleConvert(false)}
+              >
+                <CheckCircle2 size={14} />
+                立即批量转化
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            className="btn-primary py-1.5 text-xs"
-            disabled={createToken.isPending || generateUserscript.isPending}
-            onClick={() => void generateScript(scriptPlatform, scriptToken)}
-          >
-            {createToken.isPending || generateUserscript.isPending ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <KeyRound size={14} />
-            )}
-            {scriptToken ? "重新生成脚本" : "一键创建 Token 并生成脚本"}
-          </button>
-          {scriptTokenPrefix && (
-            <span className="badge bg-emerald-500/10 font-mono text-emerald-700 dark:text-emerald-300">
-              Token 前缀 {scriptTokenPrefix}…
-            </span>
+
+          {convertResult && (
+            <div className="mt-4 rounded-xl border border-zinc-200 p-3 text-xs dark:border-white/[0.10]">
+              <div className="flex flex-wrap items-center gap-3 font-medium text-zinc-700 dark:text-zinc-200">
+                <span className="badge bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                  {convertResult.dry_run ? "预览结果" : "已执行转化"}
+                </span>
+                <span>可转化 {convertResult.candidate_count} 部</span>
+                {!convertResult.dry_run && (
+                  <span>已转化 {convertResult.converted} 部</span>
+                )}
+                {convertResult.skipped_existing > 0 && (
+                  <span className="text-amber-600 dark:text-amber-300">
+                    跳过已有评分 {convertResult.skipped_existing} 部
+                  </span>
+                )}
+              </div>
+              {convertResult.candidates.length > 0 && (
+                <div className="mt-3 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+                  {convertResult.candidates.slice(0, 60).map((candidate) => (
+                    <div
+                      key={candidate.item_id}
+                      className="flex items-center gap-2 rounded-lg bg-zinc-50 px-2 py-1.5 dark:bg-[#1A1A20]/60"
+                    >
+                      <span className="font-mono font-semibold text-zinc-700 dark:text-zinc-200">
+                        {candidate.fanhao ?? `#${candidate.item_id}`}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-zinc-500 dark:text-zinc-400">
+                        {candidate.title}
+                      </span>
+                      <span
+                        className={`badge ${
+                          candidate.strength >= 2
+                            ? "bg-amber-400/20 text-amber-700 dark:text-amber-300"
+                            : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        }`}
+                      >
+                        强度 {candidate.strength}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
-          <button
-            type="button"
-            className="btn-secondary py-1.5 text-xs"
-            disabled={!scriptText}
-            onClick={() => void handleCopyScript()}
-          >
-            {scriptCopied ? <CheckCircle2 size={14} /> : <Copy size={14} />}
-            {scriptCopied ? "已复制" : "一键复制脚本"}
-          </button>
-        </div>
-
-        {scriptText ? (
-          <pre className="mt-4 max-h-72 overflow-auto rounded-xl bg-zinc-950 p-3 font-mono text-[10px] leading-4 text-zinc-200">
-            {scriptText}
-          </pre>
-        ) : (
-          <p className="mt-4 rounded-xl border border-dashed border-zinc-200 px-3 py-6 text-center text-xs text-zinc-400 dark:border-white/[0.10]">
-            选择平台后点击「一键创建 Token 并生成脚本」，脚本会自动注入当前访问地址与 API Token。
-          </p>
-        )}
-
-        <div className="mt-4 rounded-xl border border-amber-200/60 bg-amber-50 p-3 text-[11px] leading-5 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-          <AlertTriangle size={13} className="mr-1 inline" />
-          合规提示：脚本只采集你当前正在浏览的页面内容，不会在后台强行翻页、不绕过验证码或 Cloudflare。请仅用于推送你有权访问的个人观看/收藏数据。
-        </div>
-      </SectionCard>
+        </SectionCard>
+      </div>
 
       <div className="mb-5 grid gap-5 xl:grid-cols-2">
         <SectionCard
@@ -883,134 +1009,6 @@ export function ExternalPage() {
           )}
         </SectionCard>
       </div>
-
-      <SectionCard
-        title="外部记录转化站内评分"
-        description="将匹配到站内作品的外部收藏 / 高频观看批量转化为「喜欢」评分；默认不覆盖已有评分。"
-        className="mb-5"
-      >
-        <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
-          <div className="flex flex-wrap items-center gap-4 text-sm text-zinc-600 dark:text-zinc-300">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-amber-500"
-                checked={includeFavorites}
-                onChange={(event) => setIncludeFavorites(event.target.checked)}
-              />
-              收藏记录
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-amber-500"
-                checked={includeWatches}
-                onChange={(event) => setIncludeWatches(event.target.checked)}
-              />
-              高频观看
-            </label>
-            <label className="flex items-center gap-2 text-xs">
-              观看阈值
-              <input
-                type="number"
-                min={1}
-                className="input w-20 py-1 text-xs"
-                value={minWatchCount}
-                onChange={(event) => setMinWatchCount(event.target.value)}
-              />
-            </label>
-            <label className="flex items-center gap-2 text-xs">
-              收藏强度
-              <select
-                className="input w-24 py-1 text-xs"
-                value={favoriteStrength}
-                onChange={(event) => setFavoriteStrength(event.target.value)}
-              >
-                <option value="1">普通(1)</option>
-                <option value="2">强推(2)</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-amber-500"
-                checked={overwriteExisting}
-                onChange={(event) => setOverwriteExisting(event.target.checked)}
-              />
-              覆盖已有用户评分
-            </label>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="btn-secondary py-1.5 text-xs"
-              disabled={convertRatings.isPending}
-              onClick={() => void handleConvert(true)}
-            >
-              {convertRatings.isPending ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Wand2 size={14} />
-              )}
-              预览转化
-            </button>
-            <button
-              type="button"
-              className="btn-primary py-1.5 text-xs"
-              disabled={convertRatings.isPending}
-              onClick={() => void handleConvert(false)}
-            >
-              <CheckCircle2 size={14} />
-              立即批量转化
-            </button>
-          </div>
-        </div>
-
-        {convertResult && (
-          <div className="mt-4 rounded-xl border border-zinc-200 p-3 text-xs dark:border-white/[0.10]">
-            <div className="flex flex-wrap items-center gap-3 font-medium text-zinc-700 dark:text-zinc-200">
-              <span className="badge bg-amber-500/10 text-amber-700 dark:text-amber-300">
-                {convertResult.dry_run ? "预览结果" : "已执行转化"}
-              </span>
-              <span>可转化 {convertResult.candidate_count} 部</span>
-              {!convertResult.dry_run && (
-                <span>已转化 {convertResult.converted} 部</span>
-              )}
-              {convertResult.skipped_existing > 0 && (
-                <span className="text-amber-600 dark:text-amber-300">
-                  跳过已有评分 {convertResult.skipped_existing} 部
-                </span>
-              )}
-            </div>
-            {convertResult.candidates.length > 0 && (
-              <div className="mt-3 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
-                {convertResult.candidates.slice(0, 60).map((candidate) => (
-                  <div
-                    key={candidate.item_id}
-                    className="flex items-center gap-2 rounded-lg bg-zinc-50 px-2 py-1.5 dark:bg-[#1A1A20]/60"
-                  >
-                    <span className="font-mono font-semibold text-zinc-700 dark:text-zinc-200">
-                      {candidate.fanhao ?? `#${candidate.item_id}`}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-zinc-500 dark:text-zinc-400">
-                      {candidate.title}
-                    </span>
-                    <span
-                      className={`badge ${
-                        candidate.strength >= 2
-                          ? "bg-amber-400/20 text-amber-700 dark:text-amber-300"
-                          : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                      }`}
-                    >
-                      强度 {candidate.strength}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </SectionCard>
 
       <SectionCard
         title="同步外部标签到站内作品"

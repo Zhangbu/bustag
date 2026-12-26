@@ -254,12 +254,12 @@ export function ItemCard({
         </div>
 
         <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-          <span className="inline-flex min-w-0 items-center gap-1 truncate">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
             <CalendarDays size={11} className="shrink-0" />
-            <span className="truncate">{formatDate(item.release_date)}</span>
+            <span className="whitespace-nowrap">{formatDate(item.release_date)}</span>
           </span>
           {item.length_minutes ? (
-            <span className="inline-flex shrink-0 items-center gap-1">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
               · <Clock3 size={11} />
               {item.length_minutes} 分钟
             </span>

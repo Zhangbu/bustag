@@ -141,9 +141,13 @@ export function LocalPage() {
         }
       />
 
-      <div className="mb-5 grid gap-4 lg:grid-cols-3">
-        <SectionCard title="扫描目录" description="递归识别视频文件并按番号关联作品。">
-          <div className="space-y-3">
+      <div className="mb-5 grid items-stretch gap-4 lg:grid-cols-3">
+        <SectionCard
+          title="扫描目录"
+          description="递归识别视频文件并按番号关联作品。"
+          className="flex h-full flex-col"
+        >
+          <div className="flex flex-1 flex-col gap-3">
             <div>
               <label className="label">根目录</label>
               <input
@@ -163,7 +167,7 @@ export function LocalPage() {
             </div>
             <button
               type="button"
-              className="btn-primary w-full"
+              className="btn-primary mt-auto w-full"
               disabled={scan.isPending}
               onClick={() => void handleScan()}
             >
@@ -177,8 +181,12 @@ export function LocalPage() {
           </div>
         </SectionCard>
 
-        <SectionCard title="导入番号清单" description="支持 FANHAO 或 FANHAO,路径 每行一条。">
-          <div className="space-y-3">
+        <SectionCard
+          title="导入番号清单"
+          description="支持 FANHAO 或 FANHAO,路径 每行一条。"
+          className="flex h-full flex-col"
+        >
+          <div className="flex flex-1 flex-col gap-3">
             <textarea
               className="input min-h-[104px] font-mono text-xs"
               placeholder={"ABC-123\nSSIS-001,/mnt/videos/SSIS-001.mp4"}
@@ -231,8 +239,12 @@ export function LocalPage() {
           </div>
         </SectionCard>
 
-        <SectionCard title="迁移旧版数据库" description="上传旧版 bustag 的 bus.db，后台合并观看记录。">
-          <div className="flex h-full flex-col justify-between gap-4">
+        <SectionCard
+          title="迁移旧版数据库"
+          description="上传旧版 bustag 的 bus.db，后台合并观看记录。"
+          className="flex h-full flex-col"
+        >
+          <div className="flex flex-1 flex-col justify-between gap-4">
             <div className="rounded-xl border border-dashed border-zinc-300 p-6 text-center dark:border-white/[0.10]">
               <Database size={26} className="mx-auto text-zinc-400" />
               <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">

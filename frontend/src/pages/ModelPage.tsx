@@ -160,7 +160,11 @@ export function ModelPage() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               label="当前版本"
-              value={active?.version ?? "未激活"}
+              value={
+                <span className="block truncate font-mono text-base" title={active?.version}>
+                  {active?.version ?? "未激活"}
+                </span>
+              }
               hint={active?.name ?? "先训练一个模型"}
               icon={BrainCircuit}
             />

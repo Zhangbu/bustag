@@ -12,6 +12,11 @@
     @apply antialiased;
   }
 
+  html.dark,
+  .dark {
+    color-scheme: dark;
+  }
+
   body {
     @apply min-h-screen bg-[#F5F5F7] font-sans text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100;
   }
@@ -57,7 +62,7 @@
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500/50 disabled:cursor-not-allowed disabled:opacity-50 dark:border dark:border-white/[0.12] dark:bg-[#1E1E26] dark:text-zinc-100 dark:hover:border-white/[0.22] dark:hover:bg-[#272732];
   }
 
   .btn-ghost {
@@ -118,11 +123,9 @@
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

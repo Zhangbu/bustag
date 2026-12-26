@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -71,27 +72,36 @@ export function EmptyState({
 export function StatCard({
   label,
   value,
+  valueTitle,
+  valueClassName = "",
   hint,
   icon: Icon,
   accent = "text-amber-500 dark:text-amber-400",
 }: {
   label: string;
   value: ReactNode;
+  valueTitle?: string;
+  valueClassName?: string;
   hint?: string;
   icon?: LucideIcon;
   accent?: string;
 }) {
   return (
     <div className="card flex items-start justify-between gap-3 p-4">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
           {label}
         </p>
-        <p className="mt-2 text-2xl font-bold text-zinc-900 dark:text-white">{value}</p>
+        <p
+          className={`mt-2 text-2xl font-bold text-zinc-900 dark:text-white ${valueClassName}`}
+          title={valueTitle}
+        >
+          {value}
+        </p>
         {hint && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{hint}</p>}
       </div>
       {Icon && (
-        <span className={`rounded-xl bg-zinc-100 p-2 dark:bg-white/[0.05] ${accent}`}>
+        <span className={`shrink-0 rounded-xl bg-zinc-100 p-2 dark:bg-white/[0.05] ${accent}`}>
           <Icon size={18} />
         </span>
       )}
@@ -178,7 +188,7 @@ export function Modal({
   wide?: boolean;
 }) {
   if (!open) return null;
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
@@ -201,7 +211,8 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
